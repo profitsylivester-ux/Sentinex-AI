@@ -1,7 +1,8 @@
 """VoiceService: ties state machine, audio source, VAD, STT and TTS together.
 
 Input is push-to-talk: `begin_capture()` opens the mic until one utterance is
-heard. Nothing is written to disk; audio lives in memory only. E-stop (or
+heard. Audio lives in memory only; the single exception is the opt-in debug option (off by default) that
+overwrites data/debug/last_capture.wav with the latest capture. E-stop (or
 `stop_listening`) closes the mic and silences speech immediately.
 """
 
@@ -9,25 +10,45 @@ from __future__ import annotations
 
 import logging
 import threading
+import wave
+from pathlib import Path
 from typing import Callable
 
 import numpy as np
 
 from core.bus import EventBus, Topics
 from core.types import Event, Origin, UserRequest
-from voice.audio_io import AudioSource
+from voice.audio_io import SAMPLE_RATE, AudioSource
 from voice.state import IllegalTransition, VoiceState as S, VoiceStateMachine
-from voice.stt import Transcriber
+from voice.stt import Transcriber, looks_like_prompt_echo
 from voice.tts import GatedSpeaker
 from voice.vad import Endpointer
 
 log = logging.getLogger("sentinex.voice")
 
+PAD_MS = 300  # silence added before and after every capture: Whisper clips words that touch the edges
+
+
+def pad_utterance(samples: np.ndarray, ms: int = PAD_MS) -> np.ndarray:
+    pad = np.zeros(SAMPLE_RATE * ms // 1000, dtype=np.int16)
+    return np.concatenate([pad, samples.astype(np.int16), pad])
+
+
+def save_last_capture(path: Path, samples: np.ndarray) -> None:
+    """Debug only: the one most recent capture, overwritten each time (16 kHz mono 16-bit WAV)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with wave.open(str(tmp), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SAMPLE_RATE)
+        w.writeframes(samples.astype(np.int16).tobytes())
+    tmp.replace(path)
+
 
 class VoiceService:
     def __init__(self, bus: EventBus, control, source_factory: Callable[[], AudioSource],
                  endpointer: Endpointer, transcriber: Transcriber, speaker: GatedSpeaker,
-                 language: str = "en") -> None:
+                 language: str = "en", debug_dir: Path | None = None) -> None:
+        self._debug_dir = Path(debug_dir) if debug_dir else None  # None = debug capture OFF (default)
         self._bus, self._control = bus, control
         self._make_source, self._ep = source_factory, endpointer
         self._stt, self._tts, self.language = transcriber, speaker, language
@@ -108,11 +129,22 @@ class VoiceService:
         self._finish(utterance)
 
     def _finish(self, utterance: np.ndarray) -> None:
+        audio = pad_utterance(utterance)
+        if self._debug_dir:
+            try:
+                save_last_capture(self._debug_dir / "last_capture.wav", audio)
+            except OSError:
+                log.exception("could not save debug capture")
         try:
-            text = self._stt.transcribe(utterance, "en" if self.language == "en" else None).strip()  # "sw" = auto-detect, never force Swahili onto English speech
+            text = self._stt.transcribe(audio, "en" if self.language == "en" else None).strip()  # "sw" = auto-detect, never force Swahili onto English speech
         except Exception:
             log.exception("transcription failed")
             text = ""
+        if text and looks_like_prompt_echo(text):
+            log.warning("dropped a transcript that only repeats the recogniser's command hint")
+            text = ""
+        if self._debug_dir:  # transcript text is logged ONLY while debug is on; never any audio content
+            log.info("voice debug: capture %.2fs (%d samples padded) -> transcript %r", len(audio) / SAMPLE_RATE, len(audio), text)
         if self.state != S.THINKING:
             return
         if not text:

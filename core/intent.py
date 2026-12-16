@@ -23,9 +23,9 @@ _WEB_FETCH = re.compile(rf"^(?:please )?(?:read|fetch|get)(?: the)?(?: page)?\s+
 _WEB_SUM = re.compile(rf"^(?:please )?summari[sz]e(?: the)?(?: page)?\s+{_URL}\s*$", re.I)
 _WEB_OPEN = re.compile(rf"^(?:please )?(?:open|go to|browse)\s+{_URL}\s*$", re.I)
 _AGENDA = re.compile(r"^(?:please )?(?:what(?:'s| is| are) (?:on )?my (?:agenda|calendar|schedule)|(?:show|read|list)(?: me)?(?: my| the)? (?:agenda|calendar|schedule)|my (?:agenda|calendar|schedule)|agenda)(?:\s+(today|tomorrow|this week|next week))?\s*$", re.I)
-_TASKS = re.compile(r"^(?:please )?(?:(?:show|list|read)(?: me)?(?: all)?(?: my| the)? (?:tasks|to[- ]?dos??|to[- ]?dos? list)|my (?:tasks|to[- ]?dos??|to[- ]?dos? list)|what(?:'s| is| are) (?:on )?my (?:tasks|to[- ]?dos??|to[- ]?dos? list|task list)|what (?:tasks|to[- ]?dos??) do i have|to[- ]?dos? list|tasks)\s*$", re.I)
+_TASKS = re.compile(r"^(?:please )?(?:(?:show|list|read)(?: me)?(?: all)?(?: my| the)? (?:tasks?|task list|to[- ]?dos??|to[- ]?dos? list)|my (?:tasks?|task list|to[- ]?dos??|to[- ]?dos? list)|what(?:'s| is| are) (?:on )?my (?:tasks?|to[- ]?dos??|to[- ]?dos? list|task list)|what (?:tasks?|to[- ]?dos??) do i have|to[- ]?dos? list|tasks?)\s*$", re.I)
 _REMIND = re.compile(r"^(?:please )?remind me\s+(.+)$", re.I | re.S)
-_REMS = re.compile(r"^(?:please )?(?:(?:show|list|read)(?: me)?(?: all)?(?: my| the)? (?:pending |upcoming )?reminders|my reminders|reminders|what reminders (?:do i have|are (?:set|pending))|do i have any reminders)\s*$", re.I)
+_REMS = re.compile(r"^(?:please )?(?:(?:show|list|read)(?: me)?(?: all)?(?: my| the)? (?:pending |upcoming )?reminders?|my reminders?|reminders?|what reminders? (?:do i have|are (?:set|pending))|do i have any reminders?)\s*$", re.I)
 _CANCEL_REM = re.compile(r"^(?:please )?(?:cancel|delete|remove) reminder\s+#?(\d+)$", re.I)
 _now = datetime.now  # replaced in tests
 _BAD_SCHEME = re.compile(r"^(?:please )?(?:read|open|fetch|get|show|cat|view|load|summari[sz]e|go to|browse)\b.*?\b((?:file|ftp|ftps|data|javascript|vbscript|about|chrome|ms-[a-z]+):\S*|http://\S*)", re.I | re.S)
@@ -36,8 +36,27 @@ def _p(m: re.Match, start: int, end: int | None = None) -> str:
     return next(g for g in m.groups()[start:end] if g)
 
 
+_WAKE = re.compile(r"^(?:(?:hey|ok|okay|hi)[ ,]+)?sentinex[\s,:.!-]+", re.I)
+
+
+def normalise(text: str) -> str:
+    """Speech-to-text tidy-up before matching: collapse spaces, drop a leading 'Sentinex,', strip
+    sentence punctuation at both ends. Case is handled by the case-insensitive patterns, and the
+    inner text (notes, paths, quotes) is left untouched."""
+    t = " ".join(text.split())
+    t = _WAKE.sub("", t)
+    return t.strip(" .,!?;:").strip()
+
+
 def parse_intent(req: UserRequest) -> ActionRequest | None:
-    t = req.text.strip().rstrip(".!?").strip()
+    t = normalise(req.text)
+    a = _parse(req, t)
+    if a is None and "," in t:  # dictation often adds commas: "agenda, tomorrow"
+        a = _parse(req, " ".join(t.replace(",", " ").split()))
+    return a
+
+
+def _parse(req: UserRequest, t: str) -> ActionRequest | None:
     mk = lambda tool, **args: ActionRequest(tool=tool, args=args, reason=f"User asked: {t[:80]}", origin=req.origin)
     if m := _BAD_SCHEME.match(t):  # never reaches the chat model; policy denies with a clear reason
         return mk("fetch_page", url=m.group(1)[:500])

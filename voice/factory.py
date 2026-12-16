@@ -36,4 +36,5 @@ def build_voice_service(ctx) -> VoiceService | None:
         ctx.bus, ctx.control, MicSource, Endpointer(vad.prob),
         FasterWhisperTranscriber(needed[2]),
         GatedSpeaker(PiperSpeaker(voices, SpeakerSink())),
-        language=ctx.settings.language)
+        language=ctx.settings.language,
+        debug_dir=(ctx.data_dir / "debug") if getattr(ctx.settings, "voice_debug", False) else None)

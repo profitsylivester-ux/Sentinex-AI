@@ -47,10 +47,41 @@ class MicSource(AudioSource):
 
 
 class SpeakerSink(AudioSink):
+    """Plays through an OutputStream and only returns after the device has really drained, then waits one
+    device latency. (sd.play on Windows can return while the last buffer is still queued, which cut the last
+    syllable.) The speaker also appends 250 ms of silence."""
+
+    def __init__(self) -> None:
+        self._stream = None
+        self._aborted = False
+
     def play(self, samples: np.ndarray, rate: int) -> None:
+        import time
+
         import sounddevice as sd
-        sd.play(samples, rate, blocking=True)
+        data = np.ascontiguousarray(samples, dtype=np.int16).reshape(-1, 1)
+        stream = sd.OutputStream(samplerate=rate, channels=1, dtype="int16")
+        self._stream = stream
+        self._aborted = False
+        try:
+            stream.start()
+            stream.write(data)          # blocks until all frames are handed to the device
+            time.sleep(max(0.0, float(stream.latency)) + 0.05)  # let the device buffer empty before closing
+        except Exception:
+            if not self._aborted:       # an abort from stop() (barge-in, e-stop) is expected, not an error
+                raise
+        finally:
+            self._stream = None
+            try:
+                stream.stop(); stream.close()
+            except Exception:
+                pass
 
     def stop(self) -> None:
-        import sounddevice as sd
-        sd.stop()
+        s = self._stream
+        if s is not None:
+            self._aborted = True
+            try:
+                s.abort()               # barge-in / e-stop: stop immediately
+            except Exception:
+                pass

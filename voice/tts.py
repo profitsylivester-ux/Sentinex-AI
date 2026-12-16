@@ -56,6 +56,9 @@ class GatedSpeaker(Speaker):
         self._inner.stop()
 
 
+TAIL_SILENCE_MS = 250  # the sound card cuts the last buffer when playback ends; silence takes the cut
+
+
 class PiperSpeaker(Speaker):
     def __init__(self, voices: dict[str, str | Path], sink: AudioSink) -> None:
         if "en" not in voices:
@@ -83,7 +86,9 @@ class PiperSpeaker(Speaker):
         if not chunks:
             return False
         audio = np.concatenate([c.audio_int16_array for c in chunks])
-        self._sink.play(audio, chunks[0].sample_rate)  # rate comes from the voice itself, never a constant
+        rate = chunks[0].sample_rate  # rate comes from the voice itself, never a constant
+        audio = np.concatenate([audio, np.zeros(rate * TAIL_SILENCE_MS // 1000, dtype=audio.dtype)])
+        self._sink.play(audio, rate)
         return True
 
     def stop(self):

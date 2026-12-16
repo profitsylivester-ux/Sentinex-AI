@@ -103,3 +103,121 @@ def test_stt_is_not_forced_to_swahili(setting, expected):
                        stt, GatedSpeaker(FakeSpeaker()), language=setting)
     svc.start_listening(); svc.begin_capture(blocking=True)
     assert stt.calls and stt.calls[0][1] == expected
+
+
+# ---- Phase: hearing and speaking fixes
+import wave
+
+from voice.service import PAD_MS, VoiceService, pad_utterance, save_last_capture
+from voice.stt import COMMAND_HINT, COMMAND_WORDS, FakeTranscriber, looks_like_prompt_echo
+from voice.tts import TAIL_SILENCE_MS
+
+
+def test_speaker_appends_trailing_silence_and_keeps_voice_audio_intact(monkeypatch):
+    import piper
+    monkeypatch.setattr(piper.PiperVoice, "load", staticmethod(lambda p: _Voice(22050, "en", [])))
+    sink = _Sink()
+    got = []
+    sink.play = lambda audio, rate: got.append((audio, rate))
+    PiperSpeaker({"en": "en.onnx"}, sink).speak("Hello there")
+    audio, rate = got[0]
+    tail = rate * TAIL_SILENCE_MS // 1000
+    assert TAIL_SILENCE_MS >= 250 and len(audio) == 100 + tail and not audio[-tail:].any() and audio.dtype == np.int16
+
+
+def test_pad_utterance_adds_300ms_each_side():
+    x = np.full(1000, 7, dtype=np.int16)
+    y = pad_utterance(x)
+    n = 16000 * PAD_MS // 1000
+    assert PAD_MS == 300 and len(y) == 1000 + 2 * n and not y[:n].any() and not y[-n:].any() and (y[n:n + 1000] == 7).all()
+
+
+def _service(tmp_path, debug, text="my tasks"):
+    from core.bus import EventBus
+    from security.estop import SystemControl
+    from tests.test_voice_service import SPEECH
+    from voice.audio_io import ArraySource
+    from voice.tts import FakeSpeaker, GatedSpeaker
+    from voice.vad import Endpointer
+    bus = EventBus(); stt = FakeTranscriber(text); reqs = []
+    from core.bus import Topics
+    bus.subscribe(Topics.REQUEST_RECEIVED, reqs.append)
+    svc = VoiceService(bus, SystemControl(bus), lambda: ArraySource(SPEECH), Endpointer(lambda f: 1.0 if f.any() else 0.0),
+                       stt, GatedSpeaker(FakeSpeaker()), debug_dir=(tmp_path / "debug") if debug else None)
+    return svc, stt, reqs
+
+
+def test_recogniser_receives_padded_audio(tmp_path):
+    svc, stt, _ = _service(tmp_path, False)
+    svc.start_listening(); svc.begin_capture(blocking=True)
+    n_in, _lang = stt.calls[0]
+    assert n_in >= 2 * 4800 + 1000    # padded both sides
+
+
+def test_debug_capture_off_by_default_writes_nothing(tmp_path):
+    svc, _, _ = _service(tmp_path, False)
+    svc.start_listening(); svc.begin_capture(blocking=True)
+    assert not (tmp_path / "debug").exists()
+    assert Settings().voice_debug is False
+
+
+def test_debug_capture_keeps_only_the_last_capture_from_generated_audio(tmp_path, caplog):
+    import logging
+    svc, stt, _ = _service(tmp_path, True)
+    caplog.set_level(logging.INFO, logger="sentinex.voice")
+    svc.start_listening(); svc.begin_capture(blocking=True)
+    f = tmp_path / "debug" / "last_capture.wav"
+    with wave.open(str(f)) as w:
+        assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (16000, 1, 2)
+        first = w.readframes(w.getnframes())
+    assert len(first) // 2 == stt.calls[0][0]                     # exactly what the recogniser got
+    svc.finish_turn()
+    svc.begin_capture(blocking=True)
+    assert [p.name for p in (tmp_path / "debug").iterdir()] == ["last_capture.wav"]   # overwritten, not accumulated
+    msgs = " ".join(r.getMessage() for r in caplog.records)
+    assert "transcript 'my tasks'" in msgs and "RIFF" not in msgs   # text only, no audio bytes
+    save_last_capture(tmp_path / "x" / "y.wav", np.zeros(10, dtype=np.int16))
+    assert not list((tmp_path / "x").glob("*.tmp"))
+
+
+def test_no_transcript_in_log_when_debug_off(tmp_path, caplog):
+    import logging
+    svc, _, _ = _service(tmp_path, False, text="secret words")
+    caplog.set_level(logging.DEBUG, logger="sentinex.voice")
+    svc.start_listening(); svc.begin_capture(blocking=True)
+    assert "secret words" not in " ".join(r.getMessage() for r in caplog.records)
+
+
+def test_prompt_echo_is_dropped_but_real_commands_pass(tmp_path):
+    assert looks_like_prompt_echo(COMMAND_HINT) and looks_like_prompt_echo(", ".join(COMMAND_WORDS[:5]))
+    for ok in ("my tasks", "remind me to call Ann", "open notepad", "agenda tomorrow", "my reminders", ""):
+        assert not looks_like_prompt_echo(ok)
+    svc, _, reqs = _service(tmp_path, False, text=COMMAND_HINT)
+    svc.start_listening(); svc.begin_capture(blocking=True)
+    assert reqs == []                                   # nothing runs from a hallucinated hint
+
+
+def test_recogniser_is_configured_without_carried_context():
+    import inspect
+    from voice.stt import FasterWhisperTranscriber
+    src = inspect.getsource(FasterWhisperTranscriber.transcribe)
+    assert "condition_on_previous_text=False" in src and "initial_prompt=self._prompt" in src
+    assert FasterWhisperTranscriber("x")._prompt in (COMMAND_HINT, None)
+
+
+@pytest.mark.parametrize("said,tool", [
+    ("My tasks.", "list_tasks"), ("my task", "list_tasks"), ("My task list!", "list_tasks"), ("Sentinex, my tasks.", "list_tasks"),
+    ("hey Sentinex my reminders", "list_reminders"), ("My reminder.", "list_reminders"), ("Status.", "system_status"),
+    ("Agenda, tomorrow.", "read_agenda"), ("  agenda   this   week ", "read_agenda"), ("Open Notepad.", "open_app"),
+    ("Remind me to stretch in 5 minutes.", "add_reminder"), ("Remember that my dog is Biscuit.", "remember")])
+def test_spoken_forms_are_normalised_before_matching(said, tool):
+    from core.intent import parse_intent
+    from core.types import Origin, UserRequest
+    a = parse_intent(UserRequest(text=said, origin=Origin.VOICE))
+    assert a is not None and a.tool == tool, said
+
+
+def test_normalise_keeps_inner_text():
+    from core.intent import normalise
+    assert normalise("  Sentinex, Remember that I like tea, coffee. ") == "Remember that I like tea, coffee"
+    assert normalise('read "D:\\my dir\\a.txt"') == 'read "D:\\my dir\\a.txt"'

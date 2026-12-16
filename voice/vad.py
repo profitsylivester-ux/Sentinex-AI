@@ -44,7 +44,7 @@ class Endpointer:
     `end_ms` of silence, gives up past `max_ms`. Keeps `pre_ms` of lead-in."""
 
     def __init__(self, prob: Callable[[np.ndarray], float], threshold: float = 0.5,
-                 start_ms: int = 96, end_ms: int = 700, pre_ms: int = 192, max_ms: int = 30_000) -> None:
+                 start_ms: int = 96, end_ms: int = 700, pre_ms: int = 320, max_ms: int = 30_000) -> None:
         self._prob, self._thr = prob, threshold
         self._start_n = max(1, start_ms // FRAME_MS)
         self._end_n = max(1, end_ms // FRAME_MS)
