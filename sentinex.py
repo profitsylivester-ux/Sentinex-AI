@@ -53,16 +53,24 @@ def main() -> int:
     url_guard = UrlGuard.load(BASE / "config" / "web.yaml")
     from tools.productivity_tools import ListTasks, ReadAgenda, load_paths
     prod = load_paths(BASE / "config" / "productivity.yaml")
+    from attention.service import ReminderService
+    from attention.store import ReminderStore
+    from tools.reminder_tools import AddReminder, CancelReminder, ListReminders
+    reminders = ReminderStore(ctx.data_dir / "reminders.db")
     registry = ToolRegistry()
     for t in (ListFolder(), ReadTextFile(), FindFiles(ctx.guard), SystemStatus(),
               Remember(memory), Recall(memory), Forget(memory),
               WriteTextFile(ctx.data_dir / "backups"), MakeFolder(), OpenApp(),
               FetchPage(RealFetcher(url_guard)), OpenUrl(),
-              ReadAgenda(prod.get("calendar_file")), ListTasks(prod.get("tasks_file"))):
+              ReadAgenda(prod.get("calendar_file")), ListTasks(prod.get("tasks_file")),
+              AddReminder(reminders), ListReminders(reminders), CancelReminder(reminders)):
         registry.register(t)
     actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard, url_guard),
                              ctx.confirmations, ctx.audit)
     ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool, actions=actions, memory=memory)
+    reminder_service = ReminderService(ctx.bus, ctx.control, reminders)
+    reminder_service.start()
+    app.aboutToQuit.connect(reminder_service.shutdown)
     win = MainWindow(ctx, voice, brain=True)
     win.show()
     win.maybe_first_run()

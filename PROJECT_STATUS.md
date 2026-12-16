@@ -55,3 +55,6 @@ Read-only browser done: UrlGuard allowlist (config/web.yaml), pinned-IP RealFetc
 
 ## Phase 7b status (2026-12-16)
 read_agenda (.ics) and list_tasks (markdown) tools, intents, config/productivity.yaml. 275 tests pass. Read-only; no accounts. Live checks not run. 7c not started.
+
+## Phase 7c status (2026-12-16)
+Reminders: when-parser, SQLite store, ReminderService (fires as replies; holds during e-stop/pause), add/list/cancel tools, intents; wired in sentinex.py. 303 tests pass. Live checks not run. 7d not started.

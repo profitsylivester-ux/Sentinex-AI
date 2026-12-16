@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from core.types import ActionRequest, UserRequest
 
@@ -23,6 +24,10 @@ _WEB_SUM = re.compile(rf"^(?:please )?summari[sz]e(?: the)?(?: page)?\s+{_URL}\s
 _WEB_OPEN = re.compile(rf"^(?:please )?(?:open|go to|browse)\s+{_URL}\s*$", re.I)
 _AGENDA = re.compile(r"^(?:please )?(?:what(?:'s| is) on my (?:agenda|calendar|schedule)|(?:show|read)(?: me)? my (?:agenda|calendar|schedule)|my (?:agenda|calendar|schedule)|agenda)(?:\s+(today|tomorrow|this week|next week))?\s*$", re.I)
 _TASKS = re.compile(r"^(?:please )?(?:(?:show|list|read)(?: me)?(?: all)? my (?:tasks|to-?dos?|todo list)|my (?:tasks|to-?dos?)|what(?:'s| is) on my (?:task|to-?do) list|tasks)\s*$", re.I)
+_REMIND = re.compile(r"^(?:please )?remind me\s+(.+)$", re.I | re.S)
+_REMS = re.compile(r"^(?:please )?(?:(?:show|list)(?: me)? my reminders|my reminders|reminders|what reminders do i have)\s*$", re.I)
+_CANCEL_REM = re.compile(r"^(?:please )?(?:cancel|delete|remove) reminder\s+#?(\d+)$", re.I)
+_now = datetime.now  # replaced in tests
 _STATUS = re.compile(r"^(?:please )?(?:system status|how is my pc|pc status|status)\s*[.!?]*$", re.I)
 
 
@@ -39,6 +44,16 @@ def parse_intent(req: UserRequest) -> ActionRequest | None:
                                     "next week": {"start_offset": 7, "days": 7}}[w])
     if _TASKS.match(t):
         return mk("list_tasks")
+    if m := _CANCEL_REM.match(t):
+        return mk("cancel_reminder", reminder_id=int(m.group(1)))
+    if _REMS.match(t):
+        return mk("list_reminders")
+    if m := _REMIND.match(t):
+        from attention.when import parse_when
+        w = parse_when(m.group(1).strip(), _now())
+        if w is None:  # honest failure from the tool instead of a chatty model claiming success
+            return mk("add_reminder", text=m.group(1).strip()[:300], due="invalid-time")
+        return mk("add_reminder", text=w[1][:300], due=w[0].isoformat(timespec="seconds"))
     if m := _WEB_SUM.match(t):
         return mk("fetch_page", url=m.group(1), summarize=True)
     if m := _WEB_FETCH.match(t):
@@ -105,6 +120,14 @@ def format_result(tool: str, ok: bool, data: dict, error: str | None) -> str:
         if not data["tasks"]:
             return "No open tasks."
         return "\n".join(f"[{t['status']}] {t['text']}" + (f" (due {t['due']})" if t["due"] else "") for t in data["tasks"])
+    if tool == "add_reminder":
+        return f"Reminder {data['id']} set for {data['due'].replace('T', ' ')}: {data['text']}"
+    if tool == "list_reminders":
+        if not data["reminders"]:
+            return "No pending reminders."
+        return "\n".join(f"{r['id']}. {r['due'].replace('T', ' ')[:16]}  {r['text']}" for r in data["reminders"])
+    if tool == "cancel_reminder":
+        return f"Cancelled reminder {data['id']}."
     if tool == "open_url":
         return f"Opened {data['url']} in your browser."
     if tool == "write_text_file":
