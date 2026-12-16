@@ -17,6 +17,10 @@ _WRITE = re.compile(rf"^(?:please )?(?:create|make|write)(?: a)?(?: new)?(?: tex
 _REPLACE = re.compile(rf"^(?:please )?replace(?: the)?(?: contents? of)?(?: file)?\s+{_PATH}\s+with\s+(.+)$", re.I | re.S)
 _MKDIR = re.compile(rf"^(?:please )?(?:create|make)(?: a)?(?: new)? folder\s+{_PATH}\s*$", re.I)
 _OPEN = re.compile(r"^(?:please )?(?:open|launch|start)\s+(notepad|calculator|calc|paint|explorer|file explorer)\s*$", re.I)
+_URL = r"(https?://[^\s\"'<>]+)"
+_WEB_FETCH = re.compile(rf"^(?:please )?(?:read|fetch|get)(?: the)?(?: page)?\s+{_URL}\s*$", re.I)
+_WEB_SUM = re.compile(rf"^(?:please )?summari[sz]e(?: the)?(?: page)?\s+{_URL}\s*$", re.I)
+_WEB_OPEN = re.compile(rf"^(?:please )?(?:open|go to|browse)\s+{_URL}\s*$", re.I)
 _STATUS = re.compile(r"^(?:please )?(?:system status|how is my pc|pc status|status)\s*[.!?]*$", re.I)
 
 
@@ -27,6 +31,12 @@ def _p(m: re.Match, start: int, end: int | None = None) -> str:
 def parse_intent(req: UserRequest) -> ActionRequest | None:
     t = req.text.strip().rstrip(".!?").strip()
     mk = lambda tool, **args: ActionRequest(tool=tool, args=args, reason=f"User asked: {t[:80]}", origin=req.origin)
+    if m := _WEB_SUM.match(t):
+        return mk("fetch_page", url=m.group(1), summarize=True)
+    if m := _WEB_FETCH.match(t):
+        return mk("fetch_page", url=m.group(1))
+    if m := _WEB_OPEN.match(t):
+        return mk("open_url", url=m.group(1))
     if m := _WRITE.match(t):
         return mk("write_text_file", path=_p(m, 0, 3), content=m.group(4).strip())
     if m := _REPLACE.match(t):
@@ -72,6 +82,11 @@ def format_result(tool: str, ok: bool, data: dict, error: str | None) -> str:
     if tool == "system_status":
         free = ", ".join(f"{k} {v} GB free" for k, v in data["free_gb"].items())
         return f"CPU {data['cpu_percent']:.0f}%, RAM {data['ram_used_gb']}/{data['ram_total_gb']} GB, {free}."
+    if tool == "fetch_page":
+        head = f"{data['title']}\n{data['url']}\n\n" if data.get("title") else f"{data['url']}\n\n"
+        return head + data["text"][:1500] + ("\n[shortened]" if len(data["text"]) > 1500 else "")
+    if tool == "open_url":
+        return f"Opened {data['url']} in your browser."
     if tool == "write_text_file":
         b = f" (old version backed up to {data['backup']})" if data.get("backup") else ""
         return f"Wrote {data['chars']} characters to {data['path']}{b}."

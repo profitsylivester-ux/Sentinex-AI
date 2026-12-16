@@ -11,3 +11,5 @@
 
 **Prompt for a new session:**
 > Read PROJECT_STATUS.md and NEXT_STEP.md in D:\Sentinex, then continue from NEXT_STEP.md. Work autonomously, verify tests yourself, ask only when blocked, and report what is done and not done at any problem.
+
+**Phase 7a (read-only browser) done.** Manual checks: PHASE7A_PLAN.md bottom. Next: 7b Productivity (read-only first): needs its own plan; any Google/Microsoft account access needs a login only the user can create.

@@ -47,12 +47,17 @@ def main() -> int:
     from tools.memory_tools import Forget, Recall, Remember
     from tools.write_tools import MakeFolder, OpenApp, WriteTextFile
     memory = MemoryStore(ctx.data_dir / "memory.db")
+    from tools.web_tools import FetchPage, OpenUrl
+    from web.fetch import RealFetcher
+    from web.guard import UrlGuard
+    url_guard = UrlGuard.load(BASE / "config" / "web.yaml")
     registry = ToolRegistry()
     for t in (ListFolder(), ReadTextFile(), FindFiles(ctx.guard), SystemStatus(),
               Remember(memory), Recall(memory), Forget(memory),
-              WriteTextFile(ctx.data_dir / "backups"), MakeFolder(), OpenApp()):
+              WriteTextFile(ctx.data_dir / "backups"), MakeFolder(), OpenApp(),
+              FetchPage(RealFetcher(url_guard)), OpenUrl()):
         registry.register(t)
-    actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard),
+    actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard, url_guard),
                              ctx.confirmations, ctx.audit)
     ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool, actions=actions, memory=memory)
     win = MainWindow(ctx, voice, brain=True)

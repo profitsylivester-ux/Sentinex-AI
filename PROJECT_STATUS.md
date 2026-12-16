@@ -49,3 +49,6 @@ Memory store, tools, intents, prompt notes done; 172 tests pass; wired in sentin
 
 ## Phase 6 status (2026-12-16)
 Write/launch tools done (186 tests), wired in sentinex.py. Delete, shell and LLM-planned actions deliberately not built.
+
+## Phase 7a status (2026-12-16)
+Read-only browser done: UrlGuard allowlist (config/web.yaml), pinned-IP RealFetcher with per-hop checks, HTML-to-text, fetch_page/open_url tools, policy URL check, summarise intent (model has no tools). 255 tests pass offline. Live internet checks not run (list in PHASE7A_PLAN.md). 7b not started.

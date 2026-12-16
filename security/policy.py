@@ -16,8 +16,8 @@ def _d(outcome: Outcome, tier: Tier, rule: str, why: str) -> Decision:
 
 
 class PolicyEngine:
-    def __init__(self, registry: ToolRegistry, guard: PathGuard) -> None:
-        self._reg, self._guard = registry, guard
+    def __init__(self, registry: ToolRegistry, guard: PathGuard, url_guard=None) -> None:
+        self._reg, self._guard, self._urls = registry, guard, url_guard
 
     def evaluate(self, action: ActionRequest) -> Decision:
         tool = self._reg.get(action.tool)
@@ -26,6 +26,7 @@ class PolicyEngine:
         try:
             inp = tool.InputModel.model_validate(action.args)
             paths = tool.paths(inp)
+            urls = tool.urls(inp)
         except Exception:
             return _d(Outcome.DENY, tool.tier, "policy.bad_args", "Arguments do not match the tool's input.")
         tier = tool.tier_for(inp)
@@ -35,6 +36,11 @@ class PolicyEngine:
                 return pd
             if pd.outcome == Outcome.CONFIRM:
                 tier = max(tier, Tier.CONFIRM)
+        for u in urls:
+            v = self._urls.check(u) if self._urls else None
+            if v is None or not v.ok:
+                why = v.reason if v else "Web access is not configured."
+                return _d(Outcome.DENY, tier, "web.denied", why)
         remote = action.origin == Origin.REMOTE
         if tier == Tier.PRIVILEGED:
             if remote:

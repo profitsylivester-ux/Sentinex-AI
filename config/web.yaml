@@ -1,0 +1,12 @@
+# Domains the read-only browser may fetch (https only). A domain also covers its subdomains.
+# Edit this file yourself to add or remove sites; Sentinex never changes it.
+allowed_domains:
+  - wikipedia.org
+  - python.org
+  - developer.mozilla.org
+  - ollama.com
+  - huggingface.co
+  - arxiv.org
+  - github.com
+  - bbc.com
+  - reuters.com
