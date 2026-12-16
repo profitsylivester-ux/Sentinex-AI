@@ -476,7 +476,7 @@ class MainWindow(QMainWindow):
     def _on_reply(self, r: dict) -> None:
         self._say("Sentinex", r["text"])
         if r["origin"] == Origin.VOICE.value and self.voice:
-            self._submit(lambda: self.voice.speak(r["text"], r["language"]))
+            self._submit(lambda: self.voice.speak(r.get("speech") or r["text"], r["language"]))
         elif self.voice:
             self.voice.finish_turn()
 

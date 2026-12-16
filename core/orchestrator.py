@@ -17,6 +17,7 @@ from core.bus import EventBus, Topics
 from core.chat_guard import REFUSAL, reply_makes_unbacked_claims, unmatched_request_refusal
 from core.voice_guard import DIDNT_CATCH, voice_unclear
 from core.intent import format_result, parse_intent
+from core.speech import clean_for_speech, speech_for
 from core.types import Event, Origin, UserRequest
 from security.estop import Stopped
 
@@ -70,7 +71,8 @@ class Orchestrator:
                 return None
             if res.ok and action.tool == "fetch_page" and action.args.get("summarize"):
                 return self._summarise(req, res.data)
-            return self._reply(req, format_result(action.tool, res.ok, res.data, res.error), ok=res.ok)
+            chat = format_result(action.tool, res.ok, res.data, res.error)
+            return self._reply(req, chat, ok=res.ok, speech=speech_for(action.tool, res.ok, res.data, res.error, chat))
         if req.origin == Origin.VOICE and voice_unclear(req.text, req.stt_logprob, req.stt_no_speech):
             log.info("voice request too unclear to answer (not sent to the model)")
             return self._reply(req, DIDNT_CATCH, ok=False)  # only matched commands act; no chat answer for a mishearing
@@ -125,10 +127,11 @@ class Orchestrator:
                         + "\n".join(f"- {n['text']}" for n in notes))
         return sys_msg
 
-    def _reply(self, req: UserRequest, text: str, ok: bool) -> str:
+    def _reply(self, req: UserRequest, text: str, ok: bool, speech: str | None = None) -> str:
         self._bus.publish(Event(
             topic=Topics.REPLY_READY,
             payload={"request_id": req.id, "text": text, "origin": req.origin.value,
-                     "language": req.language, "ok": ok},
+                     "language": req.language, "ok": ok,
+                     "speech": speech if speech is not None else clean_for_speech(text)},  # chat text stays as is; this is what is spoken
             source_module="core.orchestrator"))
         return text

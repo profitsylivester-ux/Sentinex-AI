@@ -7,7 +7,7 @@ import pytest
 from core.settings import Settings
 from voice.factory import DEFAULT_EN, english_voice_path
 from voice.lang import looks_swahili
-from voice.tts import PiperSpeaker
+from voice.tts import GAP_MS, LEAD_SILENCE_MS, PiperSpeaker
 
 TTS = Path(__file__).resolve().parent.parent / "models" / "tts"
 
@@ -121,8 +121,8 @@ def test_speaker_appends_trailing_silence_and_keeps_voice_audio_intact(monkeypat
     sink.play = lambda audio, rate: got.append((audio, rate))
     PiperSpeaker({"en": "en.onnx"}, sink).speak("Hello there")
     audio, rate = got[0]
-    tail = rate * TAIL_SILENCE_MS // 1000
-    assert TAIL_SILENCE_MS >= 250 and len(audio) == 100 + tail and not audio[-tail:].any() and audio.dtype == np.int16
+    tail, lead = rate * TAIL_SILENCE_MS // 1000, rate * LEAD_SILENCE_MS // 1000
+    assert TAIL_SILENCE_MS >= 250 and len(audio) == lead + 100 + tail and not audio[-tail:].any() and not audio[:lead].any() and audio.dtype == np.int16
 
 
 def test_pad_utterance_adds_300ms_each_side():
@@ -273,3 +273,50 @@ def test_router_uses_english_model_for_en_and_multilingual_for_sw_or_swahili_tex
     en2, multi2 = FakeTranscriber("hapa na pale sasa"), FakeTranscriber("habari yako sana")
     r2 = EnglishFirstTranscriber(en2, multi2)
     assert r2.transcribe_detailed(a, "en").text == "habari yako sana" and multi2.calls          # English model text looks Swahili
+
+
+# ---------- multi-line replies are spoken completely, in order, in one clip
+class _MarkVoice:
+    """Each line's audio is a block of a distinct constant so order can be checked."""
+    def __init__(self, texts): self.texts = texts
+    def synthesize(self, text):
+        self.texts.append(text)
+        return [type("C", (), {"audio_int16_array": np.full(100, len(self.texts), dtype=np.int16), "sample_rate": 22050})()]
+
+
+def test_every_line_is_spoken_in_order_in_one_play_call(monkeypatch):
+    import piper
+    texts, got = [], []
+    monkeypatch.setattr(piper.PiperVoice, "load", staticmethod(lambda p: _MarkVoice(texts)))
+    sink = _Sink(); sink.play = lambda audio, rate: got.append((audio, rate))
+    PiperSpeaker({"en": "en.onnx"}, sink).speak("First line\n\n[open] Second line\n  \nThird line")
+    assert texts == ["First line", "[open] Second line", "Third line"]          # blank lines skipped, nothing dropped
+    assert len(got) == 1                                                       # ONE clip: no later clip can cut an earlier one
+    audio, rate = got[0]
+    nz = audio[audio != 0]
+    assert list(dict.fromkeys(nz.tolist())) == [1, 2, 3]                       # played in order
+    gap = rate * GAP_MS // 1000
+    first_end = int(np.where(audio == 1)[0][-1]); second_start = int(np.where(audio == 2)[0][0])
+    assert second_start - first_end - 1 == gap                                 # a pause between lines
+    assert not audio[:rate * LEAD_SILENCE_MS // 1000].any()                    # silence before the first word
+
+
+def test_real_voice_speaks_both_task_lines():
+    """Real Piper + real speech recogniser: the first line must be audible, not only the last."""
+    from pathlib import Path
+    from voice.stt import FasterWhisperTranscriber
+    root = Path(__file__).resolve().parent.parent / "models"
+    if not (root / "stt/faster-whisper-small.en/model.bin").exists() or not (root / "tts/en_US-lessac-medium.onnx").exists():
+        pytest.skip("models not installed")
+    from core.speech import speech_for
+    text = speech_for("list_tasks", True, {"tasks": [{"status": "open", "text": "Buy milk", "due": None},
+                                                    {"status": "open", "text": "Finish Sentinex tests", "due": None}]}, None, "")
+    got = {}
+    class Cap:
+        def play(self, a, r): got["a"], got["r"] = a, r
+        def stop(self): pass
+    PiperSpeaker({"en": str(root / "tts/en_US-lessac-medium.onnx")}, Cap()).speak(text)
+    a = np.interp(np.linspace(0, len(got["a"]) - 1, int(len(got["a"]) * 16000 / got["r"])), np.arange(len(got["a"])),
+                  got["a"].astype(np.float32)).astype(np.int16)
+    heard = FasterWhisperTranscriber(root / "stt/faster-whisper-small.en", initial_prompt=None).transcribe(a, "en").lower()
+    assert "milk" in heard and "finish" in heard and "task" in heard, heard

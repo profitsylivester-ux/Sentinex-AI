@@ -48,3 +48,6 @@ Type in the box, or press Talk and speak. Only these phrases make Sentinex do th
 - Never uses the microphone until you enable it, and never keeps recordings (except the single debug file when you switch `voice_debug` on).
 - Never logs in anywhere, submits forms, or downloads files; the browser reads text from allowed https sites only.
 - Never sends data to a cloud AI service. The remote-access server exists but is OFF and listens on this PC only.
+
+## What is spoken vs shown
+The chat shows the exact result (for example `[open] Buy milk`). Spoken replies use plain sentences ("You have 2 open tasks: Buy milk, and Finish Sentinex tests."), without symbols, and very long results are shortened with "The rest is in the chat."

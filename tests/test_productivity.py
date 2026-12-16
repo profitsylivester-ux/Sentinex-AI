@@ -147,3 +147,18 @@ def test_task_phrases(phrase):
 def test_agenda_phrases(phrase, args):
     a = parse_intent(UserRequest(text=phrase, origin=Origin.LOCAL_UI))
     assert a is not None and a.tool == "read_agenda" and a.args == args, phrase
+
+
+def test_reply_event_has_unchanged_chat_text_and_separate_speech(prod):
+    from ai.provider import FakeProvider
+    from ai.router import Router
+    from core.bus import Event, Topics
+    from core.orchestrator import Orchestrator
+    Orchestrator(prod.bus, prod.control, Router([FakeProvider()]), actions=prod.ex)
+    got = []
+    prod.bus.subscribe(Topics.REPLY_READY, lambda e: got.append(e.payload))
+    prod.bus.publish(Event(topic=Topics.REQUEST_RECEIVED, payload=UserRequest(text="my tasks", origin=Origin.VOICE)))
+    p = got[0]
+    assert p["text"] == "[overdue] Pay rent (due 2026-12-10)\n[due soon] Call Ann (due 2026-12-18)\n[open] Someday"   # chat exactly as before
+    assert p["speech"].startswith("You have 3 open tasks: Pay rent, overdue, Call Ann, due ") and p["speech"].endswith(", and Someday.")
+    assert "[" not in p["speech"] and "\n" not in p["speech"]

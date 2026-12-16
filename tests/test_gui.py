@@ -196,3 +196,20 @@ def test_untrusted_text_in_chat_is_never_rendered_as_markup(win):
     plain = win.chat.toPlainText()
     assert "<img src=" in plain and "<i>Eve</i>" in plain   # shown literally, not interpreted
     assert not win.chat.document().toHtml().count("<img")
+
+
+def test_voice_reply_speaks_the_speech_text_not_the_chat_text(win):
+    spoken = []
+
+    class V:
+        def speak(self, text, lang=None): spoken.append(text); return True
+        def finish_turn(self): pass
+        def shutdown(self, why=None): pass
+    win.voice = V()
+    win._submit = lambda fn: fn()
+    win._on_reply({"text": "[open] Buy milk\n[open] Finish", "speech": "You have 2 open tasks: Buy milk, and Finish.",
+                   "origin": Origin.VOICE.value, "language": "en"})
+    assert spoken == ["You have 2 open tasks: Buy milk, and Finish."]
+    assert "[open] Buy milk" in win.chat.toPlainText()           # chat shows the raw text, unchanged
+    win._on_reply({"text": "plain", "origin": Origin.VOICE.value, "language": "en"})  # no speech key: falls back to text
+    assert spoken[-1] == "plain"

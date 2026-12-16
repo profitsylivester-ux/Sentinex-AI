@@ -56,6 +56,8 @@ class GatedSpeaker(Speaker):
         self._inner.stop()
 
 
+LEAD_SILENCE_MS = 300  # the device can swallow the first moments of a clip while it wakes up; silence takes the loss
+GAP_MS = 250           # pause between sentences/lines (Piper joins its sentences with no gap)
 TAIL_SILENCE_MS = 250  # the sound card cuts the last buffer when playback ends; silence takes the cut
 
 
@@ -82,12 +84,21 @@ class PiperSpeaker(Speaker):
         return self._loaded[key]
 
     def speak(self, text, lang="en"):
-        chunks = list(self._voice(self.key_for(text, lang)).synthesize(text))
-        if not chunks:
+        """Every line is spoken, in order, as ONE clip (one play call, so nothing can interrupt an earlier part)."""
+        voice = self._voice(self.key_for(text, lang))
+        parts: list[np.ndarray] = []
+        rate = 0
+        for line in (ln.strip() for ln in text.splitlines()):
+            if not any(ch.isalnum() for ch in line):
+                continue
+            for c in voice.synthesize(line):
+                rate = rate or c.sample_rate  # rate comes from the voice itself, never a constant
+                parts.append(c.audio_int16_array)
+                parts.append(np.zeros(rate * GAP_MS // 1000, dtype=np.int16))
+        if not parts:
             return False
-        audio = np.concatenate([c.audio_int16_array for c in chunks])
-        rate = chunks[0].sample_rate  # rate comes from the voice itself, never a constant
-        audio = np.concatenate([audio, np.zeros(rate * TAIL_SILENCE_MS // 1000, dtype=audio.dtype)])
+        audio = np.concatenate([np.zeros(rate * LEAD_SILENCE_MS // 1000, dtype=np.int16)] + parts[:-1]
+                               + [np.zeros(rate * TAIL_SILENCE_MS // 1000, dtype=np.int16)])
         self._sink.play(audio, rate)
         return True
 
