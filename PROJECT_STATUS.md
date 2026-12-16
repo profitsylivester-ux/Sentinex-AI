@@ -64,3 +64,6 @@ Remote read-only gateway (token hash, lockout, rate limit, 4-tool allowlist, no 
 
 ## Phase 8 status (2026-12-16)
 Security audit (SECURITY_AUDIT.md: 7 findings, all fixed), anti-invention chat guard, coverage 90%->91% (security files at 96-100%), PERFORMANCE.md, MANUAL_CHECKS.md. Tests pass (see last ship). Phase 9 NOT started (waiting for the user).
+
+## Phase 9 status (2026-12-17)
+Packaging done: start_sentinex.ps1 + make_shortcut.ps1, optional autostart (Startup-folder shortcut, OFF), tools/backup.py + backup/restore scripts, requirements.txt pinned + lock, clean_install_check.ps1 (PASS, 682 tests in a fresh venv), tools/verify_models.py, SETUP_NEW_PC.md, README.md, USER_GUIDE.md, release checklist in TEST_RESULTS.md. Open: Ollama models are on C: not D: (checklist item 11). Voice/mic work (mic setting, mic test) from the previous session is also in. Remote server stays off; no cloud provider.

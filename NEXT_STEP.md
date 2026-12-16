@@ -21,3 +21,5 @@
 **Phase 7 (a-d) complete.** Live checks pending for 7a-7d (see each PHASE7*_PLAN.md). Remote is OFF by default. Later: Google/Microsoft calendar/mail (needs your login/keys), phone push (needs your account/token), wake word (D-018), Swahili quality, cloud providers (keys).
 
 **Phase 8 done.** Read SECURITY_AUDIT.md, PERFORMANCE.md, MANUAL_CHECKS.md. Waiting for the user to say go for Phase 9 (packaging/startup). Rule: use ./ship.sh "msg" (runs full suite, commits and pushes only if it passes).
+
+**Phase 9 done.** Do the "only you can verify" list at the bottom of TEST_RESULTS.md (Release checklist). Then: move Ollama models to D: (SETUP_NEW_PC.md), decide on English-only whisper models (base.en 145 MB / small.en 484 MB / medium.en 1.5 GB, not downloaded). Remote (7d) stays off; no cloud provider.

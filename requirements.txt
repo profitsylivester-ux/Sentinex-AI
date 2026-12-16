@@ -1,13 +1,14 @@
-# Sentinex runtime dependencies (Python 3.11.9). Pinned at verified versions.
+# Sentinex runtime + test dependencies for Python 3.11.x. Exact versions (verified working, 2026-12).
+# requirements.lock.txt is the full freeze including sub-dependencies.
 PySide6-Essentials==6.12.1
-pydantic==2.*
-psutil
-PyYAML
-# dev / test
-pytest
-pytest-qt
-numpy
-onnxruntime
-faster-whisper
-piper-tts
-sounddevice
+pydantic==2.14.4
+psutil==7.2.2
+PyYAML==6.0.5
+numpy==2.4.6
+onnxruntime==1.32.0
+faster-whisper==1.2.1
+piper-tts==1.9.2
+sounddevice==0.5.6
+# test only
+pytest==9.2.0
+pytest-qt==4.5.0

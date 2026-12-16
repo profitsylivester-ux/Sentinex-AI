@@ -109,3 +109,30 @@ User confirmed the approval-tab fix works in the live app. Suite: 186 passed.
 PASS (automated): new file allowed and verified; existing file not overwritten by default; overwrite needs confirmation and makes a backup in data\backups; writes denied for C:\Windows, UNC and .ssh; Sentinex code and C:\Users\Faida writes need confirmation; make_folder; open_app allowlist only, no shell; intents; dangerous phrases (delete, format, powershell, rm) are not actions.
 NOT TESTED: the real window with these commands; real launching of Notepad and others (tests use a fake launcher).
 Not built by design: delete, PowerShell, arbitrary programs, LLM-planned actions.
+
+## Release checklist (Phase 9), 2026-12-17
+| # | Item | Result | Evidence |
+|---|------|--------|----------|
+| 1 | Full test suite | PASS | 682 passed in the main venv (ship.sh) and 682 passed in a fresh venv built from requirements.txt |
+| 2 | Clean install from pinned requirements | PASS | `clean_install_check.ps1`: new venv, every pin matched, tests passed (uses data\wheels first, network for the rest) |
+| 3 | Launcher `start_sentinex.ps1 -Check` | PASS | Ollama running, model present; real start of the app not run (your app was already open) |
+| 4 | Launcher shows clear error when something is missing | PASS | Run from a folder with no venv: "Python environment is missing..." exit 1 (message box is skipped only with SENTINEX_NO_DIALOG) |
+| 5 | Desktop shortcut | PASS (created) | `make_shortcut.ps1` wrote Desktop\Sentinex.lnk; double-click NOT tried |
+| 6 | Autostart off by default, enable/disable | PASS | Was off; enable made one shortcut in the user Startup folder; disable removed it; left OFF. No registry, task or admin (static test) |
+| 7 | Mic off and speech muted at start | PASS (code/tests) | App never calls start_listening at launch; auto_enable_mic default False; real login start NOT tried |
+| 8 | Backup of data | PASS | Real backup of this PC's data verified (SHA-256 manifest); remote.json never included |
+| 9 | Restore | PASS (test tree) / dry run on real data | Round trip on a temp tree incl. tampered, traversal and secret-name archives refused; nothing deleted. A real `-Apply` on live data was NOT run |
+| 10 | Model SHA-256 check | PASS | `verify_models.py --ollama`: 12 local files and 7 Ollama blobs OK |
+| 11 | OLLAMA_MODELS on D: | **FAIL** | User variable says D:\Sentinex\models\ollama (empty) but the running Ollama keeps 6.2 GB on C:\Users\Faida\.ollama\models. Launcher warns; fix steps in SETUP_NEW_PC.md. Not moved (needs you) |
+| 12 | Remote server (7d) | PASS | config\remote.yaml enabled: false (test) |
+| 13 | No cloud provider | PASS | none in ai\ (test) |
+| 14 | README / USER_GUIDE / SETUP_NEW_PC | PASS | written; commands match chat_guard.HELP |
+
+### Only you can verify by hand
+1. Double-click the Desktop shortcut with Sentinex closed: window opens, no console, Ollama started if it was off.
+2. Close Ollama, start via the shortcut: it starts again; quit Ollama first; or temporarily rename `models\vad\silero_vad.onnx`, start, read the error box, rename it back.
+3. `enable_autostart.ps1`, sign out and in: Sentinex opens, microphone off, no speech. Then `disable_autostart.ps1`.
+4. Move Ollama models to D: (SETUP_NEW_PC.md), then `verify_models.py --ollama`.
+5. `restore_data.ps1 -Apply` with Sentinex closed, after a backup, and reopen: memory, reminders, settings are back.
+6. Open Task Manager > Startup: only Sentinex (if enabled), nothing hidden.
+7. The voice/mic items in MANUAL_CHECKS.md (real microphone after the virtual-cable fix, `mic test`, speech drain).
