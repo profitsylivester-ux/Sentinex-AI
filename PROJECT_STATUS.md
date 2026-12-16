@@ -1,7 +1,7 @@
 ﻿# PROJECT_STATUS
 
 **Current phase:** 1 — Foundation and GUI (Phase 1 checklist recorded in TEST_RESULTS.md)
-**Current task:** none open in Phase 1. Next phase needs a task breakdown (see NEXT_STEP.md).
+**Current task:** Phase 2 planning done (PHASE2_PLAN.md). Next: Task 2.0 model verification.
 **Last verified commit:** 2473360 (Task 1.9, GUI and settings) + Task 1.10 commit (storage tab), both on github.com/profitsylivester-ux/Sentinex-AI (main)
 
 ## Completed and verified (pushed)
@@ -25,5 +25,9 @@ Test count: 56 passing (pytest -q), at the time of 1.10.
 - Slow network to PyPI. Large wheels: fetch with curl to D:\Sentinex\data\wheels, verify SHA-256, install with --no-index --find-links. Note: pip needs all dependency wheels present (PySide6 needs shiboken6).
 - Storage finding: C:\Users\Faida has a 14 GB .git at profile root and 32.6 GB VirtualBox VMs. Recommendations only; nothing changed.
 
+## Token budget`n- Main model for planning and design; routine runs via .claude/agents/sentinex-routine.md (haiku).
+- /model, /compact and /clear are user-typed commands; the agent cannot run them.
+
 ## Autonomy rule (from user)
 Keep going on tasks without waiting for approval. Ask only when blocked. When blocked, write a report of what is done and what is not.
+
