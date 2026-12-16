@@ -11,5 +11,36 @@
 | 2026-12-16 | 1.6 | tests/test_security_monitor.py | PASS | audit hash chain + tamper detection, secret redaction, e-stop stops worker and wakes paused worker, pause/resume, live snapshot (C:, D:) |
 | 2026-12-16 | 1.8 | tests/test_storage_scan.py | PASS | read-only (tree unchanged), junction skipped, denied roots refused (C:\Windows, \\?\Volume{recovery}), cancel |
 | 2026-12-16 | 1.8 | Live baseline scan | PASS | D:\ 3.29 GB/4,415 files 0.4 s; C:\Users\Faida 216.98 GB/1,727,977 files 92.8 s, 7 secret-store dirs denied, 3,703 links skipped, 6 read errors; report in data\exports |
-| 2026-12-16 | 1.9 | tests/test_gui.py | NOT RUN | PySide6 install pending (wheel verified by SHA-256, pip install in progress) |
-| 2026-12-16 | 1.4 | settings tests (test_core.py) | NOT RUN | Added, blocked by pytest-qt needing PySide6 |
+| 2026-12-16 | 1.9 | PySide6 import | PASS | PySide6 6.12.1 installed offline from data\wheels (PySide6-Essentials + shiboken6, both SHA-256 verified against PyPI) |
+| 2026-12-16 | 1.9 | tests/test_gui.py (offscreen) | PASS | 9 GUI tests incl. e-stop, pause, approval round-trip, deny-on-estop, audit chain. First run exposed a shutdown race (late snapshot timer hit a closed thread pool); fixed with a closing guard in main_window.py |
+| 2026-12-16 | 1.4 | settings tests (test_core.py) | PASS | Included in full run |
+| 2026-12-16 | 1.9 | Full suite `pytest -q` | PASS | 53 passed at commit 2473360 |
+| 2026-12-16 | 1.9 | `python sentinex.py` smoke | PASS (partial) | Window stayed up 12 s, empty stderr. Killed by the agent: CloseMainWindow did not close it, so graceful close from the UI is not verified by hand |
+| 2026-12-16 | 1.10 | Storage tab: loader + GUI tests | PASS | test_load_latest_report_round_trip, test_load_latest_report_survives_corrupt_file, test_storage_tab_empty_then_shows_saved_report |
+| 2026-12-16 | 1.10 | Full suite `pytest -q` | PASS | 56 passed |
+| 2026-12-16 | 1.10 | Storage tab reads live report | PASS | Loads storage_baseline_20261216_165841.json: D:\ 3.29 GB / 4,415 files; C:\Users\Faida 216.98 GB / 1,727,977 files |
+
+## Phase 1 sign-off checklist
+
+Automated = covered by pytest. Manual = checked by running the app or a live command.
+
+| # | Requirement | Evidence | Status |
+|---|-------------|----------|--------|
+| 1 | Python 3.11.9 venv on D: | 1.1 rows | PASS (automated check and manual) |
+| 2 | Event bus and typed contracts | test_core.py (frozen/strict models, error isolation) | PASS (automated) |
+| 3 | PathGuard fail-closed; blocked partitions (EFI, MSR, Recovery) denied | test_path_guard.py, 30 tests incl. live GPT detection | PASS (automated + live) |
+| 4 | Audit log is hash-chained; tamper detected; secrets redacted | test_security_monitor.py, test_gui.py audit check | PASS (automated) |
+| 5 | Emergency stop and pause stop work and reach workers | test_security_monitor.py, test_gui.py estop/pause | PASS (automated) |
+| 6 | Pending approvals deny on e-stop; timeout denies | test_gui.py test_estop_denies_pending_approval | PASS (automated); timeout path covered by broker design, not separately tested |
+| 7 | System monitor live (CPU, RAM, C:, D:, Ollama) | live test in test_security_monitor.py; dashboard bars | PASS (automated + manual) |
+| 8 | Storage scan read-only, junction-safe, cancellable, denied roots refused | test_storage_scan.py; live baseline run | PASS (automated + live) |
+| 9 | Dashboard opens and shows status, approvals, e-stop, storage | test_gui.py; app launched | PASS (automated); manual click-through not done |
+| 10 | Settings saved safely, bad file kept aside | test_core.py settings tests | PASS (automated) |
+| 11 | Storage Intelligence panel reads the latest report, display only | test_gui.py storage tab; live report load | PASS |
+| 12 | Work committed and pushed | 1.9 in 2473360; 1.10 in the commit that adds this checklist (`git log -1`) | PASS |
+
+## Not done in Phase 1 (carry-over)
+- D-004: OLLAMA_MODELS still unset. Planned for Phase 3, before any model pull.
+- Graceful close of the dashboard from its window has not been checked by hand. The close handler is exercised by the test fixture.
+- Storage findings from PROJECT_STATUS (14 GB .git at profile root, 32.6 GB VirtualBox VMs) are recommendations only. Nothing was changed.
+- pytest-qt is in requirements; it now runs with PySide6 installed.

@@ -95,6 +95,18 @@ def test_local_commands(win):
     assert "Phase 3" in win.chat.toPlainText()
 
 
+def test_storage_tab_empty_then_shows_saved_report(win):
+    from monitoring.storage_scan import RootReport, save_report
+    assert "No storage report yet" in win.storage_view.toPlainText()
+    rep = RootReport(root="D:\\", total_gb=1.5, files=42, dirs=3, denied_dirs=0, skipped_links=0, errors=0,
+                     top_children_gb={"projects": 1.2}, largest_files=[], by_extension_gb={},
+                     cache_like_gb=0.1, seconds=0.1)
+    save_report([rep], win.ctx.data_dir / "exports")
+    win._refresh_storage()
+    text = win.storage_view.toPlainText()
+    assert "D:\\" in text and "42 files" in text and "projects: 1.2 GB" in text
+
+
 def test_audit_chain_intact_after_session(win):
     win.estop_btn.click()
     ok, n = win.ctx.audit.verify()

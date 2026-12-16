@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import heapq
+import json
 import os
 import time
 from collections import defaultdict
@@ -133,6 +134,20 @@ def save_report(reports: list[RootReport], out_dir: str | Path) -> Path:
     p = out / f"storage_baseline_{time.strftime('%Y%m%d_%H%M%S')}.json"
     p.write_text("[" + ",".join(r.model_dump_json(indent=2) for r in reports) + "]", encoding="utf-8")
     return p
+
+
+def load_latest_report(out_dir: str | Path) -> tuple[list[RootReport], Path] | None:
+    """Read the newest saved baseline. Returns None if there is none or it cannot be parsed.
+    Read-only: the file is never modified."""
+    files = sorted(Path(out_dir).glob("storage_baseline_*.json"))  # names sort by timestamp
+    if not files:
+        return None
+    p = files[-1]
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return [RootReport.model_validate(r) for r in data], p
+    except (OSError, ValueError):  # json and pydantic validation errors are both ValueError
+        return None
 
 
 if __name__ == "__main__":  # manual run: python -m monitoring.storage_scan

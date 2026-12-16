@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import platform
 import sys
 from datetime import datetime
@@ -169,12 +170,48 @@ class MainWindow(QMainWindow):
         tabs_frame, tl = panel("Control center")
         self.tabs = QTabWidget()
         self.activity = QListWidget(); self.tabs.addTab(self.activity, "Activity")
+        self.tabs.addTab(self._build_storage(), "Storage")
         self.tabs.addTab(self._build_permissions(), "Permissions")
         self.tabs.addTab(self._build_memory(), "Memory")
         self.tabs.addTab(self._build_diagnostics(), "Diagnostics")
         tl.addWidget(self.tabs)
         v.addWidget(tabs_frame, 1)
         return w
+
+    def _build_storage(self) -> QWidget:
+        w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(0, 6, 0, 0)
+        self.storage_view = QTextBrowser(); v.addWidget(self.storage_view, 1)
+        row = QHBoxLayout()
+        self.storage_scan_btn = QPushButton("Run storage scan (read-only)")
+        self.storage_scan_btn.clicked.connect(self._run_scan)
+        refresh = QPushButton("Reload last report"); refresh.clicked.connect(self._refresh_storage)
+        row.addWidget(self.storage_scan_btn); row.addWidget(refresh); row.addStretch(1)
+        v.addLayout(row)
+        self._refresh_storage()
+        return w
+
+    def _refresh_storage(self) -> None:
+        """Show the newest saved baseline. Display only: nothing is scanned or changed here."""
+        loaded = storage_scan.load_latest_report(self.ctx.data_dir / "exports")
+        if loaded is None:
+            self.storage_view.setHtml("<span style='color:%s'>No storage report yet. Run a scan to create one."
+                                      "</span>" % theme.MUTED)
+            return
+        reports, path = loaded
+        parts = [f"<p style='color:{theme.MUTED}'>Report: {html.escape(path.name)}</p>"]
+        for r in reports:
+            state = " <b style='color:%s'>CANCELLED</b>" % theme.WARN if r.cancelled else ""
+            parts.append(
+                f"<h4 style='color:{theme.CYAN}'>{html.escape(r.root)}{state}</h4>"
+                f"<p>{r.total_gb} GB in {r.files:,} files · cache-like {r.cache_like_gb} GB · "
+                f"denied folders {r.denied_dirs} · links skipped {r.skipped_links} · read errors {r.errors}</p>")
+            if r.top_children_gb:
+                items = "".join(f"<li>{html.escape(k)}: {v} GB</li>" for k, v in list(r.top_children_gb.items())[:8])
+                parts.append(f"<b>Largest folders</b><ul>{items}</ul>")
+            if r.largest_files:
+                items = "".join(f"<li>{f.size_mb} MB · {html.escape(f.path)}</li>" for f in r.largest_files[:10])
+                parts.append(f"<b>Largest files</b><ul>{items}</ul>")
+        self.storage_view.setHtml("".join(parts))
 
     def _build_permissions(self) -> QWidget:
         w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(0, 6, 0, 0)
@@ -260,7 +297,7 @@ class MainWindow(QMainWindow):
 
     # ---------- storage scan
     def _run_scan(self) -> None:
-        self.scan_btn.setEnabled(False)
+        self.scan_btn.setEnabled(False); self.storage_scan_btn.setEnabled(False)
         self._say("Sentinex", "Starting a read-only storage scan of D: and your user folder. Nothing will be changed.")
         roots = ["D:\\", self.ctx.guard.policy.user_home]
 
@@ -276,7 +313,7 @@ class MainWindow(QMainWindow):
 
     def _on_scan_done(self, res) -> None:
         reps, path, err = res
-        self.scan_btn.setEnabled(True)
+        self.scan_btn.setEnabled(True); self.storage_scan_btn.setEnabled(True)
         if err:
             self._say("Sentinex", f"Storage scan failed: {err}")
             return
@@ -286,6 +323,7 @@ class MainWindow(QMainWindow):
             lines.append(f"{r.root}: {r.total_gb} GB in {r.files:,} files ({r.seconds}s"
                          f"{', CANCELLED' if r.cancelled else ''}). Largest: {top}. Cache-like: {r.cache_like_gb} GB.")
         self._say("Sentinex", "Storage scan complete (read-only).\n" + "\n".join(lines) + f"\nReport saved: {path}")
+        self._refresh_storage()
 
     # ---------- confirmations
     def _test_confirmation(self) -> None:

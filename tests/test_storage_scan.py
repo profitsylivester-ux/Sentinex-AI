@@ -65,3 +65,24 @@ def test_scan_refuses_denied_root(guard):
 def test_scan_cancel(guard, tree):
     ctl = SystemControl(); ctl.emergency_stop()
     assert scan_root(str(tree), guard, ctl).cancelled
+
+
+def test_load_latest_report_round_trip(guard, tree, tmp_path):
+    from monitoring.storage_scan import load_latest_report, save_report
+
+    out = tmp_path / "exports"
+    assert load_latest_report(out) is None  # empty folder
+    r = scan_root(str(tree), guard)
+    save_report([r], out)
+    reports, path = load_latest_report(out)
+    assert reports[0].files == r.files and reports[0].total_gb == r.total_gb
+    assert path.name.startswith("storage_baseline_")
+
+
+def test_load_latest_report_survives_corrupt_file(tmp_path):
+    from monitoring.storage_scan import load_latest_report
+
+    out = tmp_path / "exports"
+    out.mkdir()
+    (out / "storage_baseline_20990101_000000.json").write_text("{not json", encoding="utf-8")
+    assert load_latest_report(out) is None

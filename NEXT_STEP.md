@@ -1,15 +1,14 @@
-# NEXT_STEP
+﻿# NEXT_STEP
 
-**Exact next task: finish Task 1.9 (dashboard test).**
+**Phase 1 is complete (tasks 1.1–1.10). Next: plan Phase 2 (voice).**
 
-1. Confirm PySide6 imports:
-   `D:\Sentinex\.venv\Scripts\python.exe -c "import PySide6; print(PySide6.__version__)"`
-   If it fails, re-run: `D:\Sentinex\.venv\Scripts\python.exe -m pip install --find-links D:\Sentinex\data\wheels "PySide6-Essentials==6.12.1"`
-2. Run the full suite: `cd D:\Sentinex; .\.venv\Scripts\python.exe -m pytest -q`
-   Expected: core, path guard, audit/e-stop, storage scan, and GUI tests (tests/test_gui.py) pass.
-3. Fix any failures, then run the app once offscreen-free to check it opens: `.\.venv\Scripts\python.exe sentinex.py` (close the window after checking).
-4. Commit the verified GUI and settings files and push to origin main.
-5. Record results in TEST_RESULTS.md and proceed to Task 1.10 (Storage Intelligence panel and Phase 1 sign-off checklist).
+ARCHITECTURE.md names the Phase 2 module (voice/: VoiceService, voice.state topics, faster-whisper STT, Piper TTS) but has no task list for it. Before any model download:
+
+1. Write a Phase 2 task breakdown in ARCHITECTURE.md or a new PHASE2_PLAN.md, one task per testable step, each with a test that can run without a microphone.
+2. Check the chosen STT/TTS models against DECISIONS.md "Pending verification" (STT model, Swahili TTS, wake word). Models go under D:\Sentinex\models\ only.
+3. Start Task 2.1 from that plan.
+
+Model downloads are large and slow on this network. Use curl to D:\Sentinex\data\wheels or models\, verify SHA-256 against the source, then install offline.
 
 **Prompt for a new session:**
 > Read PROJECT_STATUS.md and NEXT_STEP.md in D:\Sentinex, then continue from NEXT_STEP.md. Work autonomously, verify tests yourself, ask only when blocked, and report what is done and not done at any problem.
