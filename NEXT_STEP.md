@@ -23,3 +23,5 @@
 **Phase 8 done.** Read SECURITY_AUDIT.md, PERFORMANCE.md, MANUAL_CHECKS.md. Waiting for the user to say go for Phase 9 (packaging/startup). Rule: use ./ship.sh "msg" (runs full suite, commits and pushes only if it passes).
 
 **Phase 9 done.** Do the "only you can verify" list at the bottom of TEST_RESULTS.md (Release checklist). Then: move Ollama models to D: (SETUP_NEW_PC.md), decide on English-only whisper models (base.en 145 MB / small.en 484 MB / medium.en 1.5 GB, not downloaded). Remote (7d) stays off; no cloud provider.
+
+**small.en in use (D-024).** Try your real voice: `my tasks`, `agenda tomorrow`, `status`. To switch back, set `"stt_model_en": "faster-whisper-small"` in data\settings.json. D-004 resolved (Ollama on D:). Hand items remain in TEST_RESULTS.md.

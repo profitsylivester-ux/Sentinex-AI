@@ -123,7 +123,7 @@ Not built by design: delete, PowerShell, arbitrary programs, LLM-planned actions
 | 8 | Backup of data | PASS | Real backup of this PC's data verified (SHA-256 manifest); remote.json never included |
 | 9 | Restore | PASS (test tree) / dry run on real data | Round trip on a temp tree incl. tampered, traversal and secret-name archives refused; nothing deleted. A real `-Apply` on live data was NOT run |
 | 10 | Model SHA-256 check | PASS | `verify_models.py --ollama`: 12 local files and 7 Ollama blobs OK |
-| 11 | OLLAMA_MODELS on D: | **FAIL** | User variable says D:\Sentinex\models\ollama (empty) but the running Ollama keeps 6.2 GB on C:\Users\Faida\.ollama\models. Launcher warns; fix steps in SETUP_NEW_PC.md. Not moved (needs you) |
+| 11 | OLLAMA_MODELS on D: | PASS | User copied the models (6.2 GB, byte counts identical) to D:\Sentinex\models\ollama, restarted Ollama with the variable set, checked `ollama show` blob paths, deleted the C: copy. Re-checked 2026-12-17: C:\Users\Faida\.ollama\models gone, 6.3 GB on D:, launcher `-Check` shows no warning, `verify_models.py --ollama` all 7 blobs SHA-256 OK. Note: the Ollama tray app only picks up the variable at the next sign-in; until then keep the Ollama that was restarted by hand |
 | 12 | Remote server (7d) | PASS | config\remote.yaml enabled: false (test) |
 | 13 | No cloud provider | PASS | none in ai\ (test) |
 | 14 | README / USER_GUIDE / SETUP_NEW_PC | PASS | written; commands match chat_guard.HELP |
@@ -132,7 +132,10 @@ Not built by design: delete, PowerShell, arbitrary programs, LLM-planned actions
 1. Double-click the Desktop shortcut with Sentinex closed: window opens, no console, Ollama started if it was off.
 2. Close Ollama, start via the shortcut: it starts again; quit Ollama first; or temporarily rename `models\vad\silero_vad.onnx`, start, read the error box, rename it back.
 3. `enable_autostart.ps1`, sign out and in: Sentinex opens, microphone off, no speech. Then `disable_autostart.ps1`.
-4. Move Ollama models to D: (SETUP_NEW_PC.md), then `verify_models.py --ollama`.
+4. After your next sign-in, confirm the Ollama tray app still uses D: (`ollama show llama3.2:3b --modelfile` paths) .
 5. `restore_data.ps1 -Apply` with Sentinex closed, after a backup, and reopen: memory, reminders, settings are back.
 6. Open Task Manager > Startup: only Sentinex (if enabled), nothing hidden.
 7. The voice/mic items in MANUAL_CHECKS.md (real microphone after the virtual-cable fix, `mic test`, speech drain).
+
+## Speech model small.en, 2026-12-17
+Generated speech (3 Piper voices x 7 commands = 21): small 21/21 exact, small.en 21/21 exact; mean log-prob -0.118 vs -0.039. Time per recognition with the app and Ollama open (3 runs each): small 4.2 / 3.9 / 4.3 s, small.en 3.8 / 4.4 / 3.6 s (noisy; same size, not slower). RAM added by the model about 369 MB for both. data\debug\last_capture.wav (the virtual-cable sound, not speech): small "Una fang, sweet." (-0.87), small.en "Unafunk 3." (-0.95); neither is a command. Not measured: your real voice.

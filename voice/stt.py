@@ -85,3 +85,23 @@ class FasterWhisperTranscriber(Transcriber):
         if not segs:
             return Transcript(text)
         return Transcript(text, sum(x.avg_logprob for x in segs) / len(segs), max(x.no_speech_prob for x in segs))
+
+
+class EnglishFirstTranscriber(Transcriber):
+    """English-only model for English; the multilingual model for Swahili / auto-detect and
+    whenever the English model's text looks Swahili (an English-only model cannot hear Swahili)."""
+
+    def __init__(self, english: Transcriber, multilingual: Transcriber) -> None:
+        self._en, self._multi = english, multilingual
+
+    def transcribe(self, samples, lang=None):
+        return self.transcribe_detailed(samples, lang).text
+
+    def transcribe_detailed(self, samples, lang=None):
+        if lang != "en":
+            return self._multi.transcribe_detailed(samples, lang)
+        tr = self._en.transcribe_detailed(samples, "en")
+        from voice.lang import looks_swahili
+        if looks_swahili(tr.text):
+            return self._multi.transcribe_detailed(samples, None)
+        return tr

@@ -15,6 +15,7 @@ class Settings(BaseModel):
     voice: Literal["female", "male"] = "female"
     # Piper English voice file name (without .onnx) in models\\tts. If the file is missing, lessac is used.
     english_voice: str = Field(default="en_US-lessac-medium", pattern=r"^en_(?:US|GB)-[a-z0-9_]+-(?:x_low|low|medium|high)$")
+    stt_model_en: str = Field(default="faster-whisper-small.en", pattern=r"^faster-whisper-[a-z0-9.\-]{1,40}$")  # folder in models/stt used when language is "en"; falls back to faster-whisper-small
     voice_debug: bool = False              # opt-in: keep ONLY the last capture in data/debug and log its transcript
     # Part of the input device name. "" = automatic (system default, unless that is a virtual cable/loopback, then the
     # first real microphone); "default" = exactly the system default. An unknown name falls back to automatic.

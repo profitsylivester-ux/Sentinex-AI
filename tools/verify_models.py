@@ -24,7 +24,7 @@ def check_local(models: Path) -> list[tuple[str, str]]:
     rec = json.loads((models / "voice_hashes.json").read_text(encoding="utf-8"))
     out = []
     for name, meta in rec.items():
-        found = [p for p in models.rglob(name) if p.is_file()]
+        found = [p for p in ([models / name] if "/" in name else models.rglob(name)) if p.is_file()]
         if not found:
             out.append((name, "MISSING")); continue
         out.append((name, "OK" if sha256_file(found[0]) == meta["sha256"] else "MISMATCH"))

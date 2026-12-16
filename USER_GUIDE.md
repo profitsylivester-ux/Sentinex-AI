@@ -24,7 +24,7 @@ Type in the box, or press Talk and speak. Only these phrases make Sentinex do th
 | Chat | Anything else: questions, advice, small talk. English by default; write in Swahili to get Swahili. |
 
 ## Settings (edit data\settings.json while Sentinex is closed; the Settings dialog covers only name, language, voice and the opt-ins)
-`user_name`, `language`, `english_voice`, `microphone` (part of a device name; empty = automatic, skips virtual cables), `voice_debug` (OFF: when on, keeps ONLY the last recording in `data\debug`), `chat_model`.
+`user_name`, `language`, `english_voice`, `stt_model_en` (English speech model; set `faster-whisper-small` to go back to the multilingual model), `microphone` (part of a device name; empty = automatic, skips virtual cables), `voice_debug` (OFF: when on, keeps ONLY the last recording in `data\debug`), `chat_model`.
 
 ## Backup and restore
 - `.\backup_data.ps1` writes a new zip in `data\snapshots\` (memory, reminders, settings, tasks, calendar, config). It never overwrites or deletes.

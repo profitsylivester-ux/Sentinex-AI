@@ -221,3 +221,55 @@ def test_normalise_keeps_inner_text():
     from core.intent import normalise
     assert normalise("  Sentinex, Remember that I like tea, coffee. ") == "Remember that I like tea, coffee"
     assert normalise('read "D:\\my dir\\a.txt"') == 'read "D:\\my dir\\a.txt"'
+
+
+# ---------- English speech model choice (stt_model_en)
+def _model_dir(root, name, complete=True):
+    d = root / name
+    d.mkdir(parents=True)
+    (d / "config.json").write_text("{}", encoding="utf-8")
+    if complete:
+        (d / "model.bin").write_bytes(b"x")
+    return d
+
+
+def test_stt_setting_default_and_validation():
+    from core.settings import Settings
+    assert Settings().stt_model_en == "faster-whisper-small.en"
+    for bad in ("../x", "C:\\x", "faster-whisper-small/..", "other", "faster-whisper-", "a b"):
+        with pytest.raises(Exception):
+            Settings(stt_model_en=bad)
+
+
+def test_english_stt_dir_choice_and_fallback(tmp_path):
+    from voice.factory import english_stt_dir
+    _model_dir(tmp_path, "faster-whisper-small"); _model_dir(tmp_path, "faster-whisper-small.en")
+    _model_dir(tmp_path, "faster-whisper-broken", complete=False)
+    assert english_stt_dir(tmp_path, "faster-whisper-small.en").name == "faster-whisper-small.en"
+    assert english_stt_dir(tmp_path, "faster-whisper-small").name == "faster-whisper-small"      # user switched back
+    assert english_stt_dir(tmp_path, "faster-whisper-missing").name == "faster-whisper-small"    # not installed -> fallback
+    assert english_stt_dir(tmp_path, "faster-whisper-broken").name == "faster-whisper-small"     # incomplete -> fallback
+    assert english_stt_dir(tmp_path, "faster-whisper-..").name == "faster-whisper-small"         # never leaves models/stt
+
+
+def test_build_transcriber_picks_router_only_when_english_model_present(tmp_path):
+    from voice.factory import build_transcriber
+    from voice.stt import EnglishFirstTranscriber, FasterWhisperTranscriber
+    _model_dir(tmp_path, "faster-whisper-small")
+    assert type(build_transcriber(tmp_path, "faster-whisper-small.en")) is FasterWhisperTranscriber  # fallback, no router
+    _model_dir(tmp_path, "faster-whisper-small.en")
+    assert isinstance(build_transcriber(tmp_path, "faster-whisper-small.en"), EnglishFirstTranscriber)
+    assert type(build_transcriber(tmp_path, "faster-whisper-small")) is FasterWhisperTranscriber    # switched back
+
+
+def test_router_uses_english_model_for_en_and_multilingual_for_sw_or_swahili_text():
+    from voice.stt import EnglishFirstTranscriber, FakeTranscriber
+    import numpy as np
+    a = np.zeros(1600, dtype=np.int16)
+    en, multi = FakeTranscriber("my tasks"), FakeTranscriber("habari yako")
+    r = EnglishFirstTranscriber(en, multi)
+    assert r.transcribe_detailed(a, "en").text == "my tasks" and en.calls and not multi.calls
+    assert r.transcribe_detailed(a, None).text == "habari yako" and len(multi.calls) == 1       # sw / auto-detect
+    en2, multi2 = FakeTranscriber("hapa na pale sasa"), FakeTranscriber("habari yako sana")
+    r2 = EnglishFirstTranscriber(en2, multi2)
+    assert r2.transcribe_detailed(a, "en").text == "habari yako sana" and multi2.calls          # English model text looks Swahili
