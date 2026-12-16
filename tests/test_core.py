@@ -43,3 +43,20 @@ def test_bus_unsubscribe():
     sub.cancel()
     bus.publish(Event(topic="t"))
     assert got == []
+
+
+def test_settings_defaults_and_roundtrip(tmp_path):
+    from core.settings import Settings, SettingsStore
+    s = SettingsStore(tmp_path / "settings.json")
+    d = s.load()
+    assert d.auto_enable_mic is False and d.transcript_retention is False  # locked defaults
+    s.save(d.model_copy(update={"language": "sw", "voice": "male"}))
+    assert s.load().language == "sw"
+
+
+def test_settings_corrupt_file_falls_back(tmp_path):
+    from core.settings import SettingsStore
+    p = tmp_path / "settings.json"
+    p.write_text('{"auto_enable_mic": "maybe"', encoding="utf-8")
+    assert SettingsStore(p).load().auto_enable_mic is False
+    assert (tmp_path / "settings.invalid.json").exists()
