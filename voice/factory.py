@@ -3,15 +3,18 @@ Models load lazily on first use; nothing touches the mic until push-to-talk."""
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from voice.devices import MicSource, SpeakerSink
+from voice.mic import current_choice
 from voice.service import VoiceService
 from voice.stt import FasterWhisperTranscriber
 from voice.tts import GatedSpeaker, PiperSpeaker
 from voice.vad import Endpointer, SileroVad
 
 
+log = logging.getLogger("sentinex.voice")
 DEFAULT_EN = "en_US-lessac-medium"
 
 
@@ -21,6 +24,19 @@ def english_voice_path(tts_dir: Path, name: str) -> Path:
     if p.is_file() and p.with_name(p.name + ".json").is_file() and p.parent == tts_dir:
         return p
     return tts_dir / f"{DEFAULT_EN}.onnx"
+
+
+def mic_source_factory(setting: str):
+    """A factory that re-checks the devices every time the mic opens (so unplugging/replugging works)."""
+    def make() -> MicSource:
+        try:
+            choice = current_choice(setting)
+        except Exception:
+            log.exception("could not list audio inputs; using the system default")
+            return MicSource(None)
+        log.info("microphone: %s (%s)", choice.device.label() if choice.device else "system default", choice.reason)
+        return MicSource(choice.index)
+    return make
 
 
 def build_voice_service(ctx) -> VoiceService | None:
@@ -33,7 +49,7 @@ def build_voice_service(ctx) -> VoiceService | None:
         voices["sw"] = m / "tts/sw_CD-lanfrica-medium.onnx"
     vad = SileroVad(needed[0])
     return VoiceService(
-        ctx.bus, ctx.control, MicSource, Endpointer(vad.prob),
+        ctx.bus, ctx.control, mic_source_factory(getattr(ctx.settings, "microphone", "")), Endpointer(vad.prob),
         FasterWhisperTranscriber(needed[2]),
         GatedSpeaker(PiperSpeaker(voices, SpeakerSink())),
         language=ctx.settings.language,

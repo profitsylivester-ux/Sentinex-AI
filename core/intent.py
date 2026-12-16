@@ -29,6 +29,7 @@ _REMS = re.compile(r"^(?:please )?(?:(?:show|list|read)(?: me)?(?: all)?(?: my| 
 _CANCEL_REM = re.compile(r"^(?:please )?(?:cancel|delete|remove) reminder\s+#?(\d+)$", re.I)
 _now = datetime.now  # replaced in tests
 _BAD_SCHEME = re.compile(r"^(?:please )?(?:read|open|fetch|get|show|cat|view|load|summari[sz]e|go to|browse)\b.*?\b((?:file|ftp|ftps|data|javascript|vbscript|about|chrome|ms-[a-z]+):\S*|http://\S*)", re.I | re.S)
+_MICTEST = re.compile(r"^(?:please )?(?:(?:mic|microphone) test|test (?:my |the )?(?:mic|microphone)|check (?:my |the )?(?:mic|microphone))$", re.I)
 _STATUS = re.compile(r"^(?:please )?(?:system status|how is my pc|pc status|status)\s*[.!?]*$", re.I)
 
 
@@ -60,6 +61,8 @@ def _parse(req: UserRequest, t: str) -> ActionRequest | None:
     mk = lambda tool, **args: ActionRequest(tool=tool, args=args, reason=f"User asked: {t[:80]}", origin=req.origin)
     if m := _BAD_SCHEME.match(t):  # never reaches the chat model; policy denies with a clear reason
         return mk("fetch_page", url=m.group(1)[:500])
+    if _MICTEST.match(t):
+        return mk("mic_test")
     if m := _AGENDA.match(t):
         w = (m.group(1) or "today").lower()
         return mk("read_agenda", **{"today": {}, "tomorrow": {"start_offset": 1}, "this week": {"days": 7},
@@ -152,6 +155,8 @@ def format_result(tool: str, ok: bool, data: dict, error: str | None) -> str:
         return "\n".join(f"{r['id']}. {r['due'].replace('T', ' ')[:16]}  {r['text']}" for r in data["reminders"])
     if tool == "cancel_reminder":
         return f"Cancelled reminder {data['id']}."
+    if tool == "mic_test":
+        return data["text"]
     if tool == "open_url":
         return f"Opened {data['url']} in your browser."
     if tool == "write_text_file":

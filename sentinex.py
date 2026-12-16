@@ -57,13 +57,20 @@ def main() -> int:
     from attention.store import ReminderStore
     from tools.reminder_tools import AddReminder, CancelReminder, ListReminders
     reminders = ReminderStore(ctx.data_dir / "reminders.db")
+    from tools.mic_tools import MicTest
+    from voice.mic import current_choice, record_seconds
+
+    def _mic_recorder():
+        choice = current_choice(ctx.settings.microphone)
+        label = choice.device.label() if choice.device else "the system default input"
+        return record_seconds(choice.index), label
     registry = ToolRegistry()
     for t in (ListFolder(), ReadTextFile(), FindFiles(ctx.guard), SystemStatus(),
               Remember(memory), Recall(memory), Forget(memory),
               WriteTextFile(ctx.data_dir / "backups"), MakeFolder(), OpenApp(),
               FetchPage(RealFetcher(url_guard)), OpenUrl(),
               ReadAgenda(prod.get("calendar_file")), ListTasks(prod.get("tasks_file")),
-              AddReminder(reminders), ListReminders(reminders), CancelReminder(reminders)):
+              AddReminder(reminders), ListReminders(reminders), CancelReminder(reminders), MicTest(_mic_recorder)):
         registry.register(t)
     actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard, url_guard),
                              ctx.confirmations, ctx.audit)

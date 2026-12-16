@@ -16,6 +16,9 @@ class Settings(BaseModel):
     # Piper English voice file name (without .onnx) in models\\tts. If the file is missing, lessac is used.
     english_voice: str = Field(default="en_US-lessac-medium", pattern=r"^en_(?:US|GB)-[a-z0-9_]+-(?:x_low|low|medium|high)$")
     voice_debug: bool = False              # opt-in: keep ONLY the last capture in data/debug and log its transcript
+    # Part of the input device name. "" = automatic (system default, unless that is a virtual cable/loopback, then the
+    # first real microphone); "default" = exactly the system default. An unknown name falls back to automatic.
+    microphone: str = Field(default="", max_length=120, pattern=r"^[^\x00-\x1f]*$")
     auto_enable_mic: bool = False          # opt-in, OFF by default (locked)
     speak_greeting: bool = True            # spoken output stays muted until listening is first enabled
     transcript_retention: bool = False     # OFF by default (locked)

@@ -13,7 +13,8 @@ from voice.audio_io import FRAME_SAMPLES, SAMPLE_RATE, AudioSink, AudioSource
 class MicSource(AudioSource):
     """Opens the microphone only when frames() starts; close() releases it."""
 
-    def __init__(self) -> None:
+    def __init__(self, device: int | None = None) -> None:
+        self._device = device   # None = system default
         self._q: queue.Queue[np.ndarray | None] = queue.Queue(maxsize=200)
         self._stream = None
         self._closed = False
@@ -28,7 +29,7 @@ class MicSource(AudioSource):
                 except queue.Full:
                     pass
 
-        self._stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
+        self._stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", device=self._device,
                                       blocksize=FRAME_SAMPLES, callback=cb)
         self._stream.start()
         while not self._closed:
