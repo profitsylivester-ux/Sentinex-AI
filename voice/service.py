@@ -109,7 +109,7 @@ class VoiceService:
 
     def _finish(self, utterance: np.ndarray) -> None:
         try:
-            text = self._stt.transcribe(utterance, self.language).strip()
+            text = self._stt.transcribe(utterance, "en" if self.language == "en" else None).strip()  # "sw" = auto-detect, never force Swahili onto English speech
         except Exception:
             log.exception("transcription failed")
             text = ""

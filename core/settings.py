@@ -13,6 +13,8 @@ class Settings(BaseModel):
     user_name: str = "Faida"
     language: Literal["en", "sw"] = "en"
     voice: Literal["female", "male"] = "female"
+    # Piper English voice file name (without .onnx) in models\\tts. If the file is missing, lessac is used.
+    english_voice: str = Field(default="en_US-lessac-medium", pattern=r"^en_(?:US|GB)-[a-z0-9_]+-(?:x_low|low|medium|high)$")
     auto_enable_mic: bool = False          # opt-in, OFF by default (locked)
     speak_greeting: bool = True            # spoken output stays muted until listening is first enabled
     transcript_retention: bool = False     # OFF by default (locked)

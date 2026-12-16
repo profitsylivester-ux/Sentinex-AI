@@ -2,7 +2,7 @@
 
 `GatedSpeaker` enforces the rules: silent until listening was first enabled
 (settings), and silenced instantly by `mute()` (e-stop). Language routing:
-"sw" uses the Swahili voice, anything else the English one.
+the Swahili voice is used only for text that is Swahili; everything else is English.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from voice.audio_io import AudioSink
+from voice.lang import looks_swahili
 
 
 class Speaker(ABC):
@@ -63,19 +64,26 @@ class PiperSpeaker(Speaker):
         self._loaded: dict[str, object] = {}
         self._sink = sink
 
-    def _voice(self, lang: str):
-        key = lang if lang in self._paths else "en"
+    def key_for(self, text: str, lang: str = "en") -> str:
+        """Which voice speaks this text. The Swahili voice is used only when the TEXT is Swahili:
+        the interface language setting alone must never make English sentences use it."""
+        return "sw" if "sw" in self._paths and looks_swahili(text) else "en"
+
+    def voice_file(self, key: str) -> Path:
+        return self._paths[key]
+
+    def _voice(self, key: str):
         if key not in self._loaded:
             from piper import PiperVoice
             self._loaded[key] = PiperVoice.load(str(self._paths[key]))
         return self._loaded[key]
 
     def speak(self, text, lang="en"):
-        chunks = list(self._voice(lang).synthesize(text))
+        chunks = list(self._voice(self.key_for(text, lang)).synthesize(text))
         if not chunks:
             return False
         audio = np.concatenate([c.audio_int16_array for c in chunks])
-        self._sink.play(audio, chunks[0].sample_rate)
+        self._sink.play(audio, chunks[0].sample_rate)  # rate comes from the voice itself, never a constant
         return True
 
     def stop(self):
