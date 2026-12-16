@@ -1,0 +1,3 @@
+# Remote read-only access. OFF by default. Binds to 127.0.0.1 only; put your own private tunnel in front.
+enabled: false
+port: 8765

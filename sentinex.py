@@ -71,6 +71,16 @@ def main() -> int:
     reminder_service = ReminderService(ctx.bus, ctx.control, reminders)
     reminder_service.start()
     app.aboutToQuit.connect(reminder_service.shutdown)
+    import yaml
+    rcfg = yaml.safe_load((BASE / "config" / "remote.yaml").read_text(encoding="utf-8")) or {}
+    if rcfg.get("enabled") is True:  # off by default; loopback only
+        from remote.auth import Guard, TokenStore
+        from remote.gateway import RemoteGateway
+        from remote.server import make_server, serve_in_thread
+        rsrv = make_server(RemoteGateway(Guard(TokenStore(ctx.data_dir / "remote.json")), actions, ctx.control, ctx.audit),
+                           int(rcfg.get("port", 8765)))
+        serve_in_thread(rsrv)
+        app.aboutToQuit.connect(rsrv.shutdown)
     win = MainWindow(ctx, voice, brain=True)
     win.show()
     win.maybe_first_run()

@@ -58,3 +58,6 @@ read_agenda (.ics) and list_tasks (markdown) tools, intents, config/productivity
 
 ## Phase 7c status (2026-12-16)
 Reminders: when-parser, SQLite store, ReminderService (fires as replies; holds during e-stop/pause), add/list/cancel tools, intents; wired in sentinex.py. 303 tests pass. Live checks not run. 7d not started.
+
+## Phase 7d status (2026-12-16)
+Remote read-only gateway (token hash, lockout, rate limit, 4-tool allowlist, no LLM), loopback-only server, pair CLI; off by default. 315 tests pass. Phase 7 a-d built; live checks not run.
