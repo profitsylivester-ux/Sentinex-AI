@@ -1,6 +1,6 @@
 """Audio input/output behind small interfaces so tests never need a device.
 
-Input is 16 kHz mono int16, delivered in fixed 30 ms frames (480 samples).
+Input is 16 kHz mono int16, delivered in fixed 32 ms frames (512 samples, the Silero VAD chunk size).
 The real sounddevice backend is added last (Task 2.8) and is OFF until the
 user enables listening.
 """
@@ -15,7 +15,7 @@ from typing import Iterator
 import numpy as np
 
 SAMPLE_RATE = 16_000
-FRAME_MS = 30
+FRAME_MS = 32
 FRAME_SAMPLES = SAMPLE_RATE * FRAME_MS // 1000
 
 
@@ -85,3 +85,12 @@ def write_wav(path: str | Path, samples: np.ndarray, rate: int = SAMPLE_RATE) ->
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
         w.writeframes(samples.astype(np.int16).tobytes())
+
+
+def resample(samples: np.ndarray, src: int, dst: int = SAMPLE_RATE) -> np.ndarray:
+    """Linear resample to int16; adequate for speech tests and TTS playback."""
+    if src == dst:
+        return samples.astype(np.int16)
+    n = int(len(samples) * dst / src)
+    x = np.linspace(0, len(samples) - 1, n)
+    return np.interp(x, np.arange(len(samples)), samples).astype(np.int16)

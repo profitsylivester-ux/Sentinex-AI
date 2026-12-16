@@ -6,3 +6,8 @@ PyYAML
 # dev / test
 pytest
 pytest-qt
+numpy
+onnxruntime
+faster-whisper
+piper-tts
+sounddevice
