@@ -1,0 +1,8 @@
+# Sentinex runtime dependencies (Python 3.11.9). Pinned at verified versions.
+PySide6-Essentials==6.12.1
+pydantic==2.*
+psutil
+PyYAML
+# dev / test
+pytest
+pytest-qt

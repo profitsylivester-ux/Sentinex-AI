@@ -1,0 +1,34 @@
+# Sentinex folder policy. Hard-blocked partitions are enforced in code
+# (security/partitions.py) and cannot be unblocked here.
+
+user_home: 'C:\Users\Faida'
+
+# Free read (tier 1).
+read_roots:
+  - 'C:\Users\Faida'
+  - 'D:\'
+
+# Free write (tier 2). Writes under user_home need confirmation (tier 3).
+write_roots:
+  - 'D:\'
+
+# Read only for diagnostics; never written.
+diagnostic_roots:
+  - 'C:\Windows'
+  - 'C:\Program Files'
+  - 'C:\Program Files (x86)'
+
+# Always denied, read or write (secret stores, browser profiles, keys).
+deny_paths:
+  - 'C:\Users\Faida\AppData\Roaming\Microsoft\Credentials'
+  - 'C:\Users\Faida\AppData\Local\Microsoft\Credentials'
+  - 'C:\Users\Faida\AppData\Roaming\Microsoft\Protect'
+  - 'C:\Users\Faida\AppData\Roaming\Microsoft\Crypto'
+  - 'C:\Users\Faida\AppData\Local\Google\Chrome\User Data'
+  - 'C:\Users\Faida\AppData\Local\Microsoft\Edge\User Data'
+  - 'C:\Users\Faida\.ssh'
+  - 'C:\Users\Faida\.gnupg'
+
+# Writes inside Sentinex's own code need confirmation (tier 3), except data\.
+self_root: 'D:\Sentinex'
+self_writable: 'D:\Sentinex\data'
