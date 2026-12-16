@@ -175,8 +175,8 @@ def test_language_instruction_in_prompt():
     from core.orchestrator import Orchestrator
     from security.estop import SystemControl
     bus = EventBus(); prov = FakeProvider(reply="ok")
-    Orchestrator(bus, SystemControl(bus), Router([prov]))
+    Orchestrator(bus, SystemControl(bus), Router([prov]), user_name="Faida")
     from core.types import Event
     bus.publish(Event(topic=Topics.REQUEST_RECEIVED, payload=UserRequest(text="hello there", origin=Origin.LOCAL_UI)))
     sys = prov.calls[0][0].content
-    assert "Always reply in English unless the user writes in Swahili, then reply in Swahili." in sys
+    assert "Always reply in English unless Faida writes in Swahili, then reply in Swahili." in sys

@@ -67,7 +67,8 @@ def main() -> int:
         registry.register(t)
     actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard, url_guard),
                              ctx.confirmations, ctx.audit)
-    ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool, actions=actions, memory=memory)
+    ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool, actions=actions, memory=memory,
+                                  user_name=ctx.settings.user_name)
     reminder_service = ReminderService(ctx.bus, ctx.control, reminders)
     reminder_service.start()
     app.aboutToQuit.connect(reminder_service.shutdown)
