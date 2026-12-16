@@ -98,3 +98,8 @@ Suite size: see latest run below. New file: tests/test_actions.py (19 tests).
 | 4.5 | Rule-based intents; free text and "delete everything" are NOT actions; orchestrator runs actions instead of chat, reports denials honestly | test_actions.py | PASS |
 | - | Live in the app (typing "list files in D:\Sentinex") | not hand-tested; wired in sentinex.py only | NOT TESTED |
 | - | No write, delete, launch or PowerShell tools exist. LLM does not plan actions. | by design | n/a |
+
+## Phase 4 hand test and Phase 5 (memory), 2026-12-16
+- Hand test of the real app (typed commands, voice in/out, e-stop, close): user reported "all is well" (not itemised step by step).
+- Phase 5 suite: 172 passed. Memory store (SQLite+FTS5, persists across reopen, export), secret refusal (password, API key, card, private key, token), remember/recall/forget tools (forget needs confirmation and is verified), intents, relevant notes added to chat prompt as data. PASS.
+- NOT TESTED: memory commands typed in the live window; export has no GUI button.

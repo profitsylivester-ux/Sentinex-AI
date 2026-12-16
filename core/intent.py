@@ -10,6 +10,9 @@ _PATH = r"""(?:"([^"]+)"|'([^']+)'|([A-Za-z]:[\\/][^\s"']*))"""
 _LIST = re.compile(rf"^(?:please )?(?:list|show)(?: me)?(?: the)?(?: (?:files|contents|folders?))?(?: (?:in|of))?\s+{_PATH}\s*$", re.I)
 _READ = re.compile(rf"^(?:please )?(?:read|open|cat|show)(?: me)?(?: the)?(?: file)?\s+{_PATH}\s*$", re.I)
 _FIND = re.compile(rf"^(?:please )?find(?: files)?\s+(\S+)\s+(?:in|under)\s+{_PATH}\s*$", re.I)
+_REMEMBER = re.compile(r"^(?:please )?remember(?: that)?\s+(.+)$", re.I | re.S)
+_RECALL = re.compile(r"^(?:what do you (?:remember|know) about|do you remember|recall)\s+(.+)$", re.I)
+_FORGET = re.compile(r"^forget (?:memory|note)\s+#?(\d+)$", re.I)
 _STATUS = re.compile(r"^(?:please )?(?:system status|how is my pc|pc status|status)\s*[.!?]*$", re.I)
 
 
@@ -20,6 +23,12 @@ def _p(m: re.Match, start: int) -> str:
 def parse_intent(req: UserRequest) -> ActionRequest | None:
     t = req.text.strip().rstrip(".!?").strip()
     mk = lambda tool, **args: ActionRequest(tool=tool, args=args, reason=f"User asked: {t[:80]}", origin=req.origin)
+    if m := _REMEMBER.match(t):
+        return mk("remember", text=m.group(1).strip())
+    if m := _FORGET.match(t):
+        return mk("forget", note_id=int(m.group(1)))
+    if m := _RECALL.match(t):
+        return mk("recall", query=m.group(1).strip())
     if _STATUS.match(t):
         return mk("system_status")
     if m := _FIND.match(t):
@@ -51,4 +60,11 @@ def format_result(tool: str, ok: bool, data: dict, error: str | None) -> str:
     if tool == "system_status":
         free = ", ".join(f"{k} {v} GB free" for k, v in data["free_gb"].items())
         return f"CPU {data['cpu_percent']:.0f}%, RAM {data['ram_used_gb']}/{data['ram_total_gb']} GB, {free}."
+    if tool == "remember":
+        return f"Saved as note {data['id']}."
+    if tool == "recall":
+        n = data["notes"]
+        return "I don't have any notes about that." if not n else "\n".join(f"#{x['id']}: {x['text']}" for x in n)
+    if tool == "forget":
+        return f"Forgot note {data['id']}."
     return "Done."

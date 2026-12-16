@@ -43,12 +43,16 @@ def main() -> int:
     from core.tools import ToolRegistry
     from security.policy import PolicyEngine
     from tools.fs_tools import FindFiles, ListFolder, ReadTextFile, SystemStatus
+    from memory.store import MemoryStore
+    from tools.memory_tools import Forget, Recall, Remember
+    memory = MemoryStore(ctx.data_dir / "memory.db")
     registry = ToolRegistry()
-    for t in (ListFolder(), ReadTextFile(), FindFiles(ctx.guard), SystemStatus()):
+    for t in (ListFolder(), ReadTextFile(), FindFiles(ctx.guard), SystemStatus(),
+              Remember(memory), Recall(memory), Forget(memory)):
         registry.register(t)
     actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard),
                              ctx.confirmations, ctx.audit)
-    ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool, actions=actions)
+    ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool, actions=actions, memory=memory)
     win = MainWindow(ctx, voice, brain=True)
     win.show()
     win.maybe_first_run()

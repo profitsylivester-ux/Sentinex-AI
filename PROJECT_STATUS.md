@@ -43,3 +43,6 @@ AI layer and orchestrator done against fakes (138 tests). No Ollama model pulled
 
 ## Phase 4 status (2026-12-16)
 PolicyEngine, ToolRegistry, ActionExecutor, 4 read-only tools, rule-based intents done (158 tests). Wired in sentinex.py; smoke-tested headless with the real model. Hand tests of the real window, mic and speakers not done.
+
+## Phase 5 status (2026-12-16)
+Memory store, tools, intents, prompt notes done; 172 tests pass; wired in sentinex.py. Phase 6 not planned.
