@@ -21,8 +21,10 @@ from security.estop import Stopped
 log = logging.getLogger("sentinex.orchestrator")
 
 SYSTEM = ("You are Sentinex, a personal assistant running locally on the user's PC. "
-          "Answer briefly and plainly. You cannot take actions on the computer yet; "
-          "say so if asked to. Reply in the user's language ({lang}).")
+          "Answer briefly and plainly. The user can talk to you by voice and your replies are spoken "
+          "aloud, so never say you are text-only and keep answers to one or two sentences. "
+          "Apart from simple file lookups and saving notes, which are handled separately, you cannot take "
+          "actions on the computer; say so if asked. Reply in the user's language ({lang}).")
 
 
 class Orchestrator:
