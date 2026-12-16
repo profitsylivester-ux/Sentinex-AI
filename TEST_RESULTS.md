@@ -8,3 +8,6 @@
 | 2026-12-16 | 1.2 | git init + push to GitHub | PASS | main pushed to origin, commit tracked |
 | 2026-12-16 | 1.4 | tests/test_core.py (types, bus) | PASS | 4 tests; frozen/strict models, error isolation |
 | 2026-12-16 | 1.5 | tests/test_path_guard.py | PASS | 30 tests: allow/confirm/deny matrix, traversal, UNC, \\?\Volume, GLOBALROOT, ADS, reserved names, secret stores, live GPT detection (EFI+2×Recovery GUIDs found; C/D not blocked) |
+| 2026-12-16 | 1.6 | tests/test_security_monitor.py | PASS | audit hash chain + tamper detection, secret redaction, e-stop stops worker and wakes paused worker, pause/resume, live snapshot (C:, D:) |
+| 2026-12-16 | 1.8 | tests/test_storage_scan.py | PASS | read-only (tree unchanged), junction skipped, denied roots refused (C:\Windows, \\?\Volume{recovery}), cancel |
+| 2026-12-16 | 1.8 | Live baseline scan | PASS | D:\ 3.29 GB/4,415 files 0.4 s; C:\Users\Faida 216.98 GB/1,727,977 files 92.8 s, 7 secret-store dirs denied, 3,703 links skipped, 6 read errors; report in data\exports |

@@ -28,3 +28,10 @@ Status: STUB. Each mandate is researched before its phase, with sources cited.
 **Decision:** PySide6-Essentials 6.12.1 (QtCore, QtGui, QtWidgets, QtNetwork). Add PySide6-Addons only if a later feature needs it (e.g. QtCharts, QtMultimedia).
 
 Sources: PyPI `pip index versions PySide6` (6.12.1 latest, run 2026-12-16); https://pypi.org/project/PySide6/ ; https://doc.qt.io/qtforpython-6.11/release_notes/pyside6_release_notes.html ; https://pypi.org/project/PySide6-Essentials
+
+## R-6a. Storage baseline findings (2026-12-16, read-only; recommendations only, nothing changed)
+
+- C:\Users\Faida = 217 GB: AppData 67.3 GB, Desktop 53.0 GB, VirtualBox VMs 32.6 GB, Downloads 19.5 GB, **.git 14.1 GB** (a git repo at the profile root, likely accidental), .local 8.0 GB, .vscode 4.3 GB, .platformio 2.7 GB.
+- Cache-like data under the profile: 14.7 GB (candidates for a later, approved cleanup).
+- D:\ = 3.3 GB used (school 2.4 GB, music 0.65 GB).
+- Biggest C: relief candidates for later review: move VirtualBox VMs (32.6 GB) to D:, review the 14 GB profile-root .git, clear caches. All need explicit approval; none is automatic.
