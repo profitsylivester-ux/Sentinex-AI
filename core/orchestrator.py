@@ -14,6 +14,7 @@ from ai.provider import Message, ProviderError
 from ai.router import Router, TaskProfile
 from ai.tokens import TokenTracker
 from core.bus import EventBus, Topics
+from core.chat_guard import REFUSAL, reply_makes_unbacked_claims, unmatched_request_refusal
 from core.intent import format_result, parse_intent
 from core.types import Event, Origin, UserRequest
 from security.estop import Stopped
@@ -24,7 +25,8 @@ SYSTEM = ("You are Sentinex, a personal assistant running locally on the user's 
           "Answer briefly and plainly. The user can talk to you by voice and your replies are spoken "
           "aloud, so never say you are text-only and keep answers to one or two sentences. "
           "Apart from simple file lookups and saving notes, which are handled separately, you cannot take "
-          "actions on the computer; say so if asked. Always reply in English unless the user writes in Swahili, then reply in Swahili.")
+          "actions on the computer; say so if asked. You cannot see the user's files, tasks, reminders, calendar, notes "
+          "or system, so never state, list or invent them, and never say you did something; say you cannot. Always reply in English unless the user writes in Swahili, then reply in Swahili.")
 
 
 class Orchestrator:
@@ -56,6 +58,8 @@ class Orchestrator:
             if res.ok and action.tool == "fetch_page" and action.args.get("summarize"):
                 return self._summarise(req, res.data)
             return self._reply(req, format_result(action.tool, res.ok, res.data, res.error), ok=res.ok)
+        if self._actions and (refusal := unmatched_request_refusal(req.text)):
+            return self._reply(req, refusal, ok=False)  # never reaches the model
         try:
             self._control.checkpoint()
             provider = self._router.choose(TaskProfile(private=True))
@@ -71,6 +75,9 @@ class Orchestrator:
             return self._reply(req, "I can't reach my language model right now.", ok=False)
         if self._tracker:
             self._tracker.record(comp)
+        if self._actions and reply_makes_unbacked_claims(comp.text):
+            log.warning("blocked a model reply that claimed an action or user data")
+            return self._reply(req, REFUSAL, ok=False)
         with self._lock:
             self._hist.extend([Message("user", req.text), Message("assistant", comp.text)])
         return self._reply(req, comp.text, ok=True)
