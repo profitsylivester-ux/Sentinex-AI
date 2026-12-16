@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QTime
+from PySide6.QtCore import QTime, Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
                                QLabel, QLineEdit, QTimeEdit, QVBoxLayout)
 
 from core.settings import Settings
+
+
+class _NoWheelCombo(QComboBox):
+    """A scroll of the mouse wheel over the dialog must never change a choice (it silently flipped English to Kiswahili)."""
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFocusPolicy(Qt.StrongFocus)
+
+    def wheelEvent(self, e) -> None:
+        e.ignore()
 
 
 class SettingsDialog(QDialog):
@@ -23,9 +33,9 @@ class SettingsDialog(QDialog):
 
         form = QFormLayout()
         self.name = QLineEdit(settings.user_name)
-        self.lang = QComboBox(); self.lang.addItem("English", "en"); self.lang.addItem("Kiswahili", "sw")
+        self.lang = _NoWheelCombo(); self.lang.addItem("English", "en"); self.lang.addItem("Kiswahili", "sw")
         self.lang.setCurrentIndex(0 if settings.language == "en" else 1)
-        self.voice = QComboBox(); self.voice.addItem("Female voice", "female"); self.voice.addItem("Male voice", "male")
+        self.voice = _NoWheelCombo(); self.voice.addItem("Female voice", "female"); self.voice.addItem("Male voice", "male")
         self.voice.setCurrentIndex(0 if settings.voice == "female" else 1)
         self.auto_mic = QCheckBox("Auto-enable microphone on startup (off by default)")
         self.auto_mic.setChecked(settings.auto_enable_mic)

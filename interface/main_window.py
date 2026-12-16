@@ -402,9 +402,9 @@ class MainWindow(QMainWindow):
         dlg.setStyleSheet(theme.QSS)
         if dlg.exec():
             self.ctx.settings = dlg.result_settings()
-            self.ctx.settings_store.save(self.ctx.settings)
+            changes = self.ctx.settings_store.save(self.ctx.settings, source="settings_dialog")
             self.ctx.audit.record("settings_saved", detail={"language": self.ctx.settings.language,
-                                                            "voice": self.ctx.settings.voice})
+                                                            "voice": self.ctx.settings.voice, "changes": changes})
             self._log("Settings saved.")
 
     def maybe_first_run(self) -> None:

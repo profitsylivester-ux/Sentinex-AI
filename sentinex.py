@@ -27,6 +27,8 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Sentinex")
     ctx = build_context(BASE)
+    ctx.audit.record("settings_loaded", detail={"language": ctx.settings.language,
+                                               "changed_outside_sentinex": ctx.settings_store.external_changes})
     from voice.factory import build_voice_service
     try:
         voice = build_voice_service(ctx)
