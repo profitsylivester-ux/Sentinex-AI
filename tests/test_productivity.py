@@ -128,3 +128,22 @@ def test_intents(text, tool, args):
 def test_no_edit_intents():
     for t in ("add task buy milk", "delete my calendar", "clear my tasks", "add event lunch to my calendar"):
         assert parse_intent(UserRequest(text=t, origin=Origin.LOCAL_UI)) is None
+
+
+@pytest.mark.parametrize("phrase", ["my tasks", "show tasks", "list tasks", "what are my tasks", "what tasks do I have",
+    "show my to-do list", "to do list", "to-do list", "show my todo list", "what is on my to-do list",
+    "What are my tasks?", "please list tasks", "tasks"])
+def test_task_phrases(phrase):
+    a = parse_intent(UserRequest(text=phrase, origin=Origin.LOCAL_UI))
+    assert a is not None and a.tool == "list_tasks", phrase
+
+
+@pytest.mark.parametrize("phrase,args", [
+    ("what is on my agenda", {}), ("what is on my agenda today", {}), ("agenda", {}), ("agenda today", {}),
+    ("agenda tomorrow", {"start_offset": 1}), ("what is on my agenda tomorrow", {"start_offset": 1}),
+    ("what's on my agenda tomorrow?", {"start_offset": 1}),
+    ("agenda this week", {"days": 7}), ("what is on my agenda this week", {"days": 7}),
+    ("show agenda this week", {"days": 7}), ("agenda next week", {"start_offset": 7, "days": 7})])
+def test_agenda_phrases(phrase, args):
+    a = parse_intent(UserRequest(text=phrase, origin=Origin.LOCAL_UI))
+    assert a is not None and a.tool == "read_agenda" and a.args == args, phrase
