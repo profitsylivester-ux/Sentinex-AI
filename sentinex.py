@@ -51,11 +51,14 @@ def main() -> int:
     from web.fetch import RealFetcher
     from web.guard import UrlGuard
     url_guard = UrlGuard.load(BASE / "config" / "web.yaml")
+    from tools.productivity_tools import ListTasks, ReadAgenda, load_paths
+    prod = load_paths(BASE / "config" / "productivity.yaml")
     registry = ToolRegistry()
     for t in (ListFolder(), ReadTextFile(), FindFiles(ctx.guard), SystemStatus(),
               Remember(memory), Recall(memory), Forget(memory),
               WriteTextFile(ctx.data_dir / "backups"), MakeFolder(), OpenApp(),
-              FetchPage(RealFetcher(url_guard)), OpenUrl()):
+              FetchPage(RealFetcher(url_guard)), OpenUrl(),
+              ReadAgenda(prod.get("calendar_file")), ListTasks(prod.get("tasks_file"))):
         registry.register(t)
     actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard, url_guard),
                              ctx.confirmations, ctx.audit)

@@ -52,3 +52,6 @@ Write/launch tools done (186 tests), wired in sentinex.py. Delete, shell and LLM
 
 ## Phase 7a status (2026-12-16)
 Read-only browser done: UrlGuard allowlist (config/web.yaml), pinned-IP RealFetcher with per-hop checks, HTML-to-text, fetch_page/open_url tools, policy URL check, summarise intent (model has no tools). 255 tests pass offline. Live internet checks not run (list in PHASE7A_PLAN.md). 7b not started.
+
+## Phase 7b status (2026-12-16)
+read_agenda (.ics) and list_tasks (markdown) tools, intents, config/productivity.yaml. 275 tests pass. Read-only; no accounts. Live checks not run. 7c not started.

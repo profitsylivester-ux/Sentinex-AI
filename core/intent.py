@@ -21,6 +21,8 @@ _URL = r"(https?://[^\s\"'<>]+)"
 _WEB_FETCH = re.compile(rf"^(?:please )?(?:read|fetch|get)(?: the)?(?: page)?\s+{_URL}\s*$", re.I)
 _WEB_SUM = re.compile(rf"^(?:please )?summari[sz]e(?: the)?(?: page)?\s+{_URL}\s*$", re.I)
 _WEB_OPEN = re.compile(rf"^(?:please )?(?:open|go to|browse)\s+{_URL}\s*$", re.I)
+_AGENDA = re.compile(r"^(?:please )?(?:what(?:'s| is) on my (?:agenda|calendar|schedule)|(?:show|read)(?: me)? my (?:agenda|calendar|schedule)|my (?:agenda|calendar|schedule)|agenda)(?:\s+(today|tomorrow|this week|next week))?\s*$", re.I)
+_TASKS = re.compile(r"^(?:please )?(?:(?:show|list|read)(?: me)?(?: all)? my (?:tasks|to-?dos?|todo list)|my (?:tasks|to-?dos?)|what(?:'s| is) on my (?:task|to-?do) list|tasks)\s*$", re.I)
 _STATUS = re.compile(r"^(?:please )?(?:system status|how is my pc|pc status|status)\s*[.!?]*$", re.I)
 
 
@@ -31,6 +33,12 @@ def _p(m: re.Match, start: int, end: int | None = None) -> str:
 def parse_intent(req: UserRequest) -> ActionRequest | None:
     t = req.text.strip().rstrip(".!?").strip()
     mk = lambda tool, **args: ActionRequest(tool=tool, args=args, reason=f"User asked: {t[:80]}", origin=req.origin)
+    if m := _AGENDA.match(t):
+        w = (m.group(1) or "today").lower()
+        return mk("read_agenda", **{"today": {}, "tomorrow": {"start_offset": 1}, "this week": {"days": 7},
+                                    "next week": {"start_offset": 7, "days": 7}}[w])
+    if _TASKS.match(t):
+        return mk("list_tasks")
     if m := _WEB_SUM.match(t):
         return mk("fetch_page", url=m.group(1), summarize=True)
     if m := _WEB_FETCH.match(t):
@@ -85,6 +93,18 @@ def format_result(tool: str, ok: bool, data: dict, error: str | None) -> str:
     if tool == "fetch_page":
         head = f"{data['title']}\n{data['url']}\n\n" if data.get("title") else f"{data['url']}\n\n"
         return head + data["text"][:1500] + ("\n[shortened]" if len(data["text"]) > 1500 else "")
+    if tool == "read_agenda":
+        if not data["events"]:
+            return f"Nothing on your calendar for {data['from']}" + (f" to {data['to']}." if data["to"] != data["from"] else ".")
+        lines = []
+        for e in data["events"]:
+            when = e["start"][:10] + (" (all day)" if e["all_day"] else " " + e["start"][11:16])
+            lines.append(f"{when}  {e['summary']}" + (" [repeats, not expanded]" if e["unexpanded"] else ""))
+        return "\n".join(lines)
+    if tool == "list_tasks":
+        if not data["tasks"]:
+            return "No open tasks."
+        return "\n".join(f"[{t['status']}] {t['text']}" + (f" (due {t['due']})" if t["due"] else "") for t in data["tasks"])
     if tool == "open_url":
         return f"Opened {data['url']} in your browser."
     if tool == "write_text_file":

@@ -1,0 +1,4 @@
+# Local files Sentinex may read for the agenda and task list (read-only).
+# Paths still pass through the folder policy (config/folders.yaml).
+calendar_file: 'D:\Sentinex\data\calendar.ics'
+tasks_file: 'D:\Sentinex\data\tasks.md'
