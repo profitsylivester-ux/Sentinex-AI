@@ -5,7 +5,8 @@ from __future__ import annotations
 import ipaddress
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlsplit
+from pathlib import PurePosixPath
+from urllib.parse import unquote, urlsplit
 
 import yaml
 
@@ -15,6 +16,12 @@ class UrlVerdict:
     ok: bool
     reason: str = ""
     host: str = ""
+
+
+BLOCKED_EXT = frozenset((
+    ".exe .msi .msix .appx .zip .7z .rar .tar .gz .tgz .bz2 .xz .iso .img .dmg .pkg .deb .rpm .apk .jar "
+    ".dll .sys .bat .cmd .ps1 .psm1 .vbs .vbe .wsf .hta .scr .cpl .lnk .reg .msp .cab .bin "
+    ".pyc .whl .torrent .docm .xlsm .pptm").split())
 
 
 class UrlGuard:
@@ -51,6 +58,9 @@ class UrlGuard:
             pass
         if host.endswith((".local", ".internal", ".localhost", ".lan", ".home", ".corp")):
             return UrlVerdict(False, "Local network names are not allowed.")
+        ext = PurePosixPath(unquote(u.path)).suffix.lower()
+        if ext in BLOCKED_EXT:
+            return UrlVerdict(False, "Downloads are not allowed.")
         if not any(host == d or host.endswith("." + d) for d in self._allowed):
             return UrlVerdict(False, f"{host} is not on the allowed sites list (config/web.yaml).")
         return UrlVerdict(True, host=host)

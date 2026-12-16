@@ -266,3 +266,131 @@ def test_non_https_requests_are_denied_not_chatted(web, text):
     out = run(web, text, prov)
     assert prov.calls == [] and web.fake.calls == []       # model never asked, nothing fetched
     assert len(out) == 1 and out[0].startswith("Denied: only https:// addresses are allowed.")
+
+
+# ---- downloads, timeouts, threading
+import threading, time
+from concurrent.futures import ThreadPoolExecutor
+
+import web.fetch as wf
+
+EXT_URLS = [f"https://www.python.org/ftp/python/3.11.9/file{e}" for e in
+            (".exe", ".msi", ".zip", ".iso", ".dll", ".bat", ".ps1", ".cmd", ".7z", ".EXE", ".vbs", ".lnk", ".apk")]
+
+
+@pytest.mark.parametrize("url", EXT_URLS + [
+    "https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe",
+    "https://python.org/a%2Eexe", "https://python.org/dir/setup.exe?x=1", "https://python.org/x.ZIP#frag"])
+def test_download_extensions_denied_before_any_network(web, url):
+    v = G.check(url)
+    assert not v.ok and v.reason == "Downloads are not allowed."
+    calls = []
+    f = RealFetcher(G, lambda h: calls.append(h) or ["93.184.216.34"], lambda *a: calls.append("net") or ok())
+    with pytest.raises(FetchError, match="Downloads are not allowed"):
+        f.fetch(url)
+    assert calls == []
+    assert web.pol.evaluate(act("fetch_page", url=url)).outcome == Outcome.DENY
+    assert web.pol.evaluate(act("open_url", url=url)).outcome == Outcome.DENY
+
+
+def test_download_reply_text_and_no_model(web):
+    prov = FakeProvider()
+    out = run(web, "read https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe", prov)
+    assert out == ["Denied: downloads are not allowed."] and prov.calls == [] and web.fake.calls == []
+
+
+def test_normal_pages_with_dots_still_allowed():
+    for u in ("https://en.wikipedia.org/wiki/Node.js", "https://docs.python.org/3/library/os.path.html",
+              "https://python.org/about/", "https://en.wikipedia.org/wiki/Amazon.com", "https://python.org/x.py", "https://en.wikipedia.org/wiki/Python_(programming_language)"):
+        assert G.check(u).ok, u
+
+
+def test_redirect_to_download_blocked():
+    with pytest.raises(FetchError, match="Downloads"):
+        rf([ok(status=302, body=b"", location="/files/setup.exe"), ok()]).fetch("https://en.wikipedia.org/")
+
+
+def test_dns_that_hangs_gives_up(monkeypatch):
+    monkeypatch.setattr(wf, "DNS_TIMEOUT", 0.2)
+    gate = threading.Event()
+    t0 = time.monotonic()
+    with pytest.raises(FetchError, match="took too long"):
+        rf([ok()], resolver=lambda h: gate.wait(5) or ["93.184.216.34"]).fetch("https://en.wikipedia.org/")
+    gate.set()
+    assert time.monotonic() - t0 < 2
+
+
+def test_overall_deadline_across_hops(monkeypatch):
+    monkeypatch.setattr(wf, "DEADLINE", 0.3)
+    def slow(host, ip, path):
+        time.sleep(0.2); return ok(status=302, body=b"", location="/next")
+    t0 = time.monotonic()
+    with pytest.raises(FetchError, match="too long"):
+        RealFetcher(G, lambda h: ["93.184.216.34"], slow).fetch("https://en.wikipedia.org/")
+    assert time.monotonic() - t0 < 2
+
+
+class _Resp:
+    def __init__(self, status, headers, chunks, delay=0.0):
+        self.status, self._h, self._c, self._d, self.reads = status, headers, list(chunks), delay, 0
+    def getheaders(self): return list(self._h.items())
+    def read(self, n=-1):
+        self.reads += 1
+        time.sleep(self._d)
+        return self._c.pop(0) if self._c else b""
+
+
+class _Conn:
+    def __init__(self, resp): self.resp = resp
+    def request(self, *a, **k): pass
+    def getresponse(self): return self.resp
+    def close(self): pass
+
+
+def run_transport(monkeypatch, resp, **kw):
+    monkeypatch.setattr(wf, "_Pinned", lambda host, ip, timeout: _Conn(resp))
+    return wf._default_transport("www.python.org", "93.184.216.34", "/x", **kw)
+
+
+def test_body_of_non_text_download_is_never_read(monkeypatch):
+    r = _Resp(200, {"Content-Type": "application/octet-stream", "Content-Length": "25000000"}, [b"MZ" * 100])
+    status, headers, body = run_transport(monkeypatch, r)
+    assert body == b"" and r.reads == 0
+    with pytest.raises(FetchError, match="Not a text page"):
+        rf([(status, {k.lower(): v for k, v in headers.items()}, body)]).fetch("https://en.wikipedia.org/")
+
+
+def test_oversized_declared_length_not_read(monkeypatch):
+    r = _Resp(200, {"Content-Type": "text/html", "Content-Length": str(MAX_BYTES + 1)}, [b"x"])
+    assert run_transport(monkeypatch, r)[2] == b"" and r.reads == 0
+
+
+def test_slow_trickling_body_stops_at_deadline(monkeypatch):
+    r = _Resp(200, {"Content-Type": "text/html"}, [b"a"] * 1000, delay=0.05)
+    t0 = time.monotonic()
+    with pytest.raises(TimeoutError):
+        run_transport(monkeypatch, r, deadline=time.monotonic() + 0.3)
+    assert time.monotonic() - t0 < 2
+
+
+def test_big_text_body_capped(monkeypatch):
+    r = _Resp(200, {"Content-Type": "text/html"}, [b"a" * 16384] * 200)
+    assert len(run_transport(monkeypatch, r)[2]) > MAX_BYTES - 1  # reads just past the cap, then FetchError upstream
+
+
+def test_blocking_fetch_does_not_block_the_caller_thread(web):
+    gate = threading.Event()
+    class Slow(FakeFetcher):
+        def fetch(self, url):
+            gate.wait(5); return super().fetch(url)
+    web.reg._tools["fetch_page"] = (FetchPage(Slow({"https://en.wikipedia.org/wiki/Cat": PAGE})))
+    pool = ThreadPoolExecutor(max_workers=2)
+    Orchestrator(web.bus, web.control, Router([FakeProvider()]), executor=pool, actions=web.ex)
+    out = []
+    web.bus.subscribe(Topics.REPLY_READY, lambda e: out.append(e.payload["text"]))
+    t0 = time.monotonic()
+    web.bus.publish(Event(topic=Topics.REQUEST_RECEIVED,
+                          payload=UserRequest(text="read https://en.wikipedia.org/wiki/Cat", origin=Origin.LOCAL_UI)))
+    assert time.monotonic() - t0 < 0.5 and out == []   # publisher (GUI thread) returned immediately
+    gate.set(); pool.shutdown(wait=True)
+    assert out and "Cats purr." in out[0]
