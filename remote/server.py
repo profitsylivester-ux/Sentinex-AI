@@ -39,6 +39,9 @@ def make_server(gateway: RemoteGateway, port: int, host: str = "127.0.0.1") -> T
             except ValueError:
                 n = -1
             if n < 0 or n > MAX_BODY or "json" not in self.headers.get("Content-Type", ""):
+                if 0 < n <= 65536:  # drain a modest body so the client sees our answer, not a reset
+                    self.rfile.read(n)
+                self.close_connection = True
                 return self._send(400, "Bad request.")
             try:
                 text = str(json.loads(self.rfile.read(n)).get("text", ""))
