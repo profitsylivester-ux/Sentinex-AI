@@ -44,3 +44,27 @@ Automated = covered by pytest. Manual = checked by running the app or a live com
 - Graceful close of the dashboard from its window has not been checked by hand. The close handler is exercised by the test fixture.
 - Storage findings from PROJECT_STATUS (14 GB .git at profile root, 32.6 GB VirtualBox VMs) are recommendations only. Nothing was changed.
 - pytest-qt is in requirements; it now runs with PySide6 installed.
+
+## Phase 2 (voice) sign-off, 2026-12-16
+Suite: **125 passed**. Real-model tests run on this PC; they skip with a reason if a model file is missing.
+
+| # | Item | Evidence | Result |
+|---|------|----------|--------|
+| 1 | Voice state machine, legal transitions only | test_voice_state.py (40) | PASS |
+| 2 | Audio I/O behind fakes, WAV input | test_audio_io.py | PASS |
+| 3 | Silero VAD + endpointer (real model on Piper-synthesised speech) | test_voice_models.py | PASS |
+| 4 | faster-whisper small transcribes synthesised English (real model, CPU int8) | test_voice_models.py | PASS |
+| 5 | Piper English and Swahili voices produce audio; language routing | test_voice_models.py | PASS |
+| 6 | Speech muted until listening first enabled | test_voice_service.py | PASS |
+| 7 | E-stop closes mic, mutes speech, state OFF; nothing starts until reset | test_voice_service.py | PASS |
+| 8 | Barge-in stops speech and listens | test_voice_service.py | PASS |
+| 9 | Push-to-talk transcript becomes UserRequest(origin=voice) | test_voice_service.py, test_gui.py | PASS |
+| 10 | GUI: Enable Listening, Talk, pills, e-stop reflected | test_gui.py (offscreen, fake service) | PASS |
+| 11 | No audio or transcript written to disk | code review only: nothing in voice/ writes files; no test asserts it | NOT TESTED |
+
+## Not done in Phase 2
+- **Hand test with a real microphone and speakers has not been done** (voice/devices.py: MicSource, SpeakerSink). sounddevice sees 37 devices; no audio was captured or played here.
+- Wake word: deferred (D-018). Push-to-talk only.
+- Swahili speech recognition is weak (D-015). Swahili TTS is untested by ear; test only checks audio is produced.
+- Replies are not spoken yet: there is no assistant brain until Phase 3, so the GUI answers a voice request with a fixed "I heard you" message.
+- Speed of faster-whisper small on this PC was not measured.

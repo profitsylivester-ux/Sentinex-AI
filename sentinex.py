@@ -27,7 +27,13 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Sentinex")
     ctx = build_context(BASE)
-    win = MainWindow(ctx)
+    from voice.factory import build_voice_service
+    try:
+        voice = build_voice_service(ctx)
+    except Exception:
+        logging.getLogger("sentinex").exception("voice unavailable")
+        voice = None
+    win = MainWindow(ctx, voice)
     win.show()
     win.maybe_first_run()
     return app.exec()

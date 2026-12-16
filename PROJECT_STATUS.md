@@ -34,3 +34,6 @@ Keep going on tasks without waiting for approval. Ask only when blocked. When bl
 
 ## Task 2.0 status (2026-12-16)
 Research recorded in DECISIONS.md D-014..D-019. Nothing downloaded or installed. Open: user approval of model choices; Swahili STT quality is weak (secondary source); Whisper timings are from the README, not measured here.
+
+## Phase 2 status (2026-12-16)
+Tasks 2.0-2.9 done in code; 125 tests pass. Models in models\ (D-020). Packages installed offline from data\wheels. Real mic/speaker hand test NOT done. Phase 3 not started.

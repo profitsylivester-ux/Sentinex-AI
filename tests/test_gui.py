@@ -111,3 +111,46 @@ def test_audit_chain_intact_after_session(win):
     win.estop_btn.click()
     ok, n = win.ctx.audit.verify()
     assert ok and n >= 2
+
+
+def _voice_win(qtbot, win_ctx, win_timer):
+    import numpy as np
+    from interface.main_window import MainWindow
+    from voice.audio_io import FRAME_SAMPLES, ArraySource
+    from voice.service import VoiceService
+    from voice.stt import FakeTranscriber
+    from voice.tts import FakeSpeaker, GatedSpeaker
+    from voice.vad import Endpointer
+    loud = np.full(FRAME_SAMPLES, 1000, dtype=np.int16)
+    audio = np.concatenate([np.zeros((3, FRAME_SAMPLES), np.int16).ravel(), np.tile(loud, 10),
+                            np.zeros(FRAME_SAMPLES * 30, np.int16)])
+    ctx = win_ctx
+    win_timer.stop()
+    svc = VoiceService(ctx.bus, ctx.control, lambda: ArraySource(audio),
+                       Endpointer(lambda f: 1.0 if f.any() else 0.0),
+                       FakeTranscriber("what time is it"), GatedSpeaker(FakeSpeaker()))
+    w = MainWindow(ctx, svc)
+    qtbot.addWidget(w)
+    return w, svc
+
+
+def test_voice_buttons_toggle_and_estop_turns_off(qtbot, win):
+    w, svc = _voice_win(qtbot, win.ctx, win.timer)
+    assert w.listen_btn.isEnabled() and not w.talk_btn.isEnabled()
+    w.listen_btn.click()
+    qtbot.waitUntil(lambda: w.talk_btn.isEnabled(), timeout=2000)
+    assert "Disable" in w.listen_btn.text() and "IDLE" in w.voice_pill.text()
+    w.ctx.control.emergency_stop()
+    qtbot.waitUntil(lambda: not w.talk_btn.isEnabled(), timeout=2000)
+    assert "MIC OFF" in w.mic_pill.text() and "MUTED" in w.voice_pill.text()
+    w.close()
+
+
+def test_push_to_talk_shows_transcript_and_returns_to_idle(qtbot, win):
+    w, svc = _voice_win(qtbot, win.ctx, win.timer)
+    w.listen_btn.click()
+    qtbot.waitUntil(lambda: w.talk_btn.isEnabled(), timeout=2000)
+    w.talk_btn.click()
+    qtbot.waitUntil(lambda: "what time is it" in w.chat.toPlainText(), timeout=3000)
+    qtbot.waitUntil(lambda: svc.state.value == "IDLE", timeout=2000)
+    w.close()

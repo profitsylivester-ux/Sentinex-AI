@@ -123,6 +123,11 @@ class VoiceService:
             payload=UserRequest(text=text[:8000], origin=Origin.VOICE, language=self.language),
             source_module="voice.service"))
 
+    def finish_turn(self) -> None:
+        """Called when a reply is not going to be spoken: THINKING back to IDLE."""
+        if self.state == S.THINKING:
+            self.sm.go(S.IDLE, "turn_done")
+
     # --- speaking
     def speak(self, text: str, lang: str | None = None) -> bool:
         if self._control.stopped or self.state not in (S.IDLE, S.THINKING):

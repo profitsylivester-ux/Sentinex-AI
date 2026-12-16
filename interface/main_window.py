@@ -39,9 +39,10 @@ def pill(text: str) -> QLabel:
 class MainWindow(QMainWindow):
     scan_done = Signal(object)
 
-    def __init__(self, ctx: AppContext) -> None:
+    def __init__(self, ctx: AppContext, voice=None) -> None:
         super().__init__()
         self.ctx = ctx
+        self.voice = voice  # VoiceService or None (voice unavailable)
         self.setWindowTitle("Sentinex")
         self.resize(1360, 840)
         self.setStyleSheet(theme.QSS)
@@ -84,14 +85,20 @@ class MainWindow(QMainWindow):
             h.addWidget(p)
         h.addSpacing(10)
         self.listen_btn = QPushButton("Enable Listening"); self.listen_btn.setObjectName("primary")
-        self.listen_btn.setEnabled(False); self.listen_btn.setToolTip("Voice system arrives in Phase 2. The microphone stays off.")
+        self.listen_btn.setEnabled(self.voice is not None)
+        self.listen_btn.setToolTip("Turn voice on. The microphone only opens while you press Talk." if self.voice
+                                   else "Voice models not found under models\\. The microphone stays off.")
+        self.talk_btn = QPushButton("Talk"); self.talk_btn.setEnabled(False)
+        self.talk_btn.setToolTip("Push to talk: opens the microphone for one sentence")
+        if self.voice:
+            self.listen_btn.clicked.connect(self._toggle_listening); self.talk_btn.clicked.connect(self._talk)
         self.start_btn = QPushButton("Start"); self.pause_btn = QPushButton("Pause")
         self.settings_btn = QPushButton("Settings")
         self.estop_btn = QPushButton("EMERGENCY STOP"); self.estop_btn.setObjectName("estop")
         self.estop_btn.setShortcut("Ctrl+Shift+X"); self.estop_btn.setToolTip("Stop everything now (Ctrl+Shift+X)")
         self.start_btn.clicked.connect(self._start); self.pause_btn.clicked.connect(self._pause)
         self.estop_btn.clicked.connect(self._estop); self.settings_btn.clicked.connect(self._open_settings)
-        for b in (self.listen_btn, self.start_btn, self.pause_btn, self.settings_btn, self.estop_btn):
+        for b in (self.listen_btn, self.talk_btn, self.start_btn, self.pause_btn, self.settings_btn, self.estop_btn):
             h.addWidget(b)
         return h
 
@@ -412,10 +419,44 @@ class MainWindow(QMainWindow):
             self._log(f"Approval {'granted' if ev.payload.approved else 'denied'}: {ev.payload.action.tool}")
         elif t == "activity":
             self._log(str(ev.payload))
+        elif t == "voice.state":
+            self._on_voice_state(ev.payload["state"])
+        elif t == Topics.REQUEST_RECEIVED and getattr(ev.payload, "origin", None) == Origin.VOICE:
+            self._on_voice_request(ev.payload)
         self._refresh_diag()
+
+    # ---------- voice
+    def _toggle_listening(self) -> None:
+        if self.voice.state.value == "OFF":
+            if not self.voice.start_listening():
+                self._log("Voice refused: emergency stop is active")
+        else:
+            self.voice.stop_listening()
+
+    def _talk(self) -> None:
+        self.voice.begin_capture()
+
+    def _on_voice_state(self, state: str) -> None:
+        on = state != "OFF"
+        self.mic_pill.setText("●  MIC OPEN" if state == "LISTENING" else "●  MIC OFF")
+        self._set_pill(self.mic_pill, theme.OK if state == "LISTENING" else theme.MUTED)
+        self.voice_pill.setText(f"🔊  VOICE {state}" if on else "🔇  VOICE MUTED")
+        self._set_pill(self.voice_pill, theme.OK if on else theme.MUTED)
+        self.listen_btn.setText("Disable Listening" if on else "Enable Listening")
+        self.talk_btn.setEnabled(state in ("IDLE", "SPEAKING"))
+        self.viz.set_state(state.lower())
+
+    def _on_voice_request(self, req) -> None:
+        self._say(self.ctx.settings.user_name, req.text)
+        self.ctx.audit.record("user_message", origin=Origin.VOICE.value, detail={"chars": len(req.text)})
+        self._say("Sentinex", "I heard you. The assistant brain arrives in Phase 3, so I can't act on this yet.")
+        if self.voice:
+            self.voice.finish_turn()
 
     def closeEvent(self, e) -> None:
         self._closing = True
+        if self.voice:
+            self.voice.shutdown("close")
         self.timer.stop()
         self.ctx.audit.record("app_stop")
         self.bridge.close()
