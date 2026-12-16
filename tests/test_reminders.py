@@ -158,3 +158,25 @@ def test_unparseable_time_gives_honest_error(svc, monkeypatch):
 def test_formatting():
     assert "set for 2026-12-16 10:10" in format_result("add_reminder", True, {"id": 1, "text": "x", "due": "2026-12-16T10:10"}, None)
     assert format_result("list_reminders", True, {"reminders": []}, None) == "No pending reminders."
+
+
+@pytest.mark.parametrize("phrase", ["list reminders", "show reminders", "my reminders", "what reminders do I have",
+    "List Reminders", "show my reminders", "list my reminders.", "please list reminders", "reminders",
+    "what reminders do I have?", "show me my reminders"])
+def test_list_reminder_variants(phrase):
+    a = parse_intent(UserRequest(text=phrase, origin=Origin.LOCAL_UI))
+    assert a is not None and a.tool == "list_reminders"
+
+
+def test_language_instruction_in_prompt():
+    from ai.provider import FakeProvider
+    from ai.router import Router
+    from core.bus import EventBus
+    from core.orchestrator import Orchestrator
+    from security.estop import SystemControl
+    bus = EventBus(); prov = FakeProvider(reply="ok")
+    Orchestrator(bus, SystemControl(bus), Router([prov]))
+    from core.types import Event
+    bus.publish(Event(topic=Topics.REQUEST_RECEIVED, payload=UserRequest(text="hello there", origin=Origin.LOCAL_UI)))
+    sys = prov.calls[0][0].content
+    assert "Always reply in English unless the user writes in Swahili, then reply in Swahili." in sys
