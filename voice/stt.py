@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -28,15 +29,28 @@ def looks_like_prompt_echo(text: str) -> bool:
     return t == " ".join(re.sub(r"[^a-z ]", " ", COMMAND_HINT.lower()).split()) or hits >= 4
 
 
+@dataclass(frozen=True)
+class Transcript:
+    text: str
+    avg_logprob: float | None = None   # mean over segments; closer to 0 = more confident
+    no_speech_prob: float | None = None  # max over segments
+
+
 class Transcriber(ABC):
     @abstractmethod
     def transcribe(self, samples: np.ndarray, lang: str | None = None) -> str:
         """16 kHz mono int16 in, text out. lang None = auto-detect."""
 
+    def transcribe_detailed(self, samples: np.ndarray, lang: str | None = None) -> Transcript:
+        return Transcript(self.transcribe(samples, lang))
+
 
 class FakeTranscriber(Transcriber):
-    def __init__(self, text: str = "") -> None:
-        self.text, self.calls = text, []
+    def __init__(self, text: str = "", logprob: float | None = None, no_speech: float | None = None) -> None:
+        self.text, self.calls, self._lp, self._ns = text, [], logprob, no_speech
+
+    def transcribe_detailed(self, samples, lang=None):
+        return Transcript(self.transcribe(samples, lang), self._lp, self._ns)
 
     def transcribe(self, samples, lang=None):
         self.calls.append((len(samples), lang))
@@ -59,8 +73,15 @@ class FasterWhisperTranscriber(Transcriber):
         return self._model
 
     def transcribe(self, samples, lang=None):
+        return self.transcribe_detailed(samples, lang).text
+
+    def transcribe_detailed(self, samples, lang=None):
         audio = samples.astype(np.float32) / 32768.0
         segs, _ = self._load().transcribe(audio, language=lang, beam_size=self._beam, vad_filter=False,
-                                           initial_prompt=self._prompt, condition_on_previous_text=False,
-                                           without_timestamps=True)  # no state is carried between utterances
-        return " ".join(s.text.strip() for s in segs).strip()
+                                          initial_prompt=self._prompt, condition_on_previous_text=False,
+                                          without_timestamps=True)  # no state is carried between utterances
+        segs = list(segs)
+        text = " ".join(x.text.strip() for x in segs).strip()
+        if not segs:
+            return Transcript(text)
+        return Transcript(text, sum(x.avg_logprob for x in segs) / len(segs), max(x.no_speech_prob for x in segs))

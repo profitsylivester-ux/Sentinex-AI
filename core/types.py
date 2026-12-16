@@ -53,6 +53,8 @@ class UserRequest(_Frozen):
     origin: Origin
     language: str = "en"
     ts: datetime = Field(default_factory=_now)
+    stt_logprob: float | None = None      # voice only: average log-probability of the transcript (None = unknown)
+    stt_no_speech: float | None = None    # voice only: probability that the audio was not speech
 
 
 class ActionRequest(_Frozen):

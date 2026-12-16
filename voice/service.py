@@ -136,15 +136,17 @@ class VoiceService:
             except OSError:
                 log.exception("could not save debug capture")
         try:
-            text = self._stt.transcribe(audio, "en" if self.language == "en" else None).strip()  # "sw" = auto-detect, never force Swahili onto English speech
+            tr = self._stt.transcribe_detailed(audio, "en" if self.language == "en" else None)  # "sw" = auto-detect, never force Swahili onto English speech
+            text = tr.text.strip()
         except Exception:
             log.exception("transcription failed")
-            text = ""
+            tr, text = None, ""
         if text and looks_like_prompt_echo(text):
             log.warning("dropped a transcript that only repeats the recogniser's command hint")
             text = ""
         if self._debug_dir:  # transcript text is logged ONLY while debug is on; never any audio content
-            log.info("voice debug: capture %.2fs (%d samples padded) -> transcript %r", len(audio) / SAMPLE_RATE, len(audio), text)
+            log.info("voice debug: capture %.2fs (%d samples padded) -> transcript %r logprob=%s no_speech=%s",
+                     len(audio) / SAMPLE_RATE, len(audio), text, getattr(tr, "avg_logprob", None), getattr(tr, "no_speech_prob", None))
         if self.state != S.THINKING:
             return
         if not text:
@@ -152,7 +154,8 @@ class VoiceService:
             return
         self._bus.publish(Event(
             topic=Topics.REQUEST_RECEIVED,
-            payload=UserRequest(text=text[:8000], origin=Origin.VOICE, language=self.language),
+            payload=UserRequest(text=text[:8000], origin=Origin.VOICE, language=self.language,
+                                stt_logprob=getattr(tr, "avg_logprob", None), stt_no_speech=getattr(tr, "no_speech_prob", None)),
             source_module="voice.service"))
 
     def finish_turn(self) -> None:

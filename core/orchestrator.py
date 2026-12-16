@@ -15,6 +15,7 @@ from ai.router import Router, TaskProfile
 from ai.tokens import TokenTracker
 from core.bus import EventBus, Topics
 from core.chat_guard import REFUSAL, reply_makes_unbacked_claims, unmatched_request_refusal
+from core.voice_guard import DIDNT_CATCH, voice_unclear
 from core.intent import format_result, parse_intent
 from core.types import Event, Origin, UserRequest
 from security.estop import Stopped
@@ -70,6 +71,9 @@ class Orchestrator:
             if res.ok and action.tool == "fetch_page" and action.args.get("summarize"):
                 return self._summarise(req, res.data)
             return self._reply(req, format_result(action.tool, res.ok, res.data, res.error), ok=res.ok)
+        if req.origin == Origin.VOICE and voice_unclear(req.text, req.stt_logprob, req.stt_no_speech):
+            log.info("voice request too unclear to answer (not sent to the model)")
+            return self._reply(req, DIDNT_CATCH, ok=False)  # only matched commands act; no chat answer for a mishearing
         if self._actions and (refusal := unmatched_request_refusal(req.text)):
             return self._reply(req, refusal, ok=False)  # never reaches the model
         try:

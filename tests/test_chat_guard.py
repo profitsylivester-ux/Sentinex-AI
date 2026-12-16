@@ -133,3 +133,60 @@ def test_prompt_uses_configured_name_and_survives_odd_names():
     p = _prompt("{x} {0} %s")           # braces in a name must not break formatting
     assert "{x} {0} %s" in p
     assert "there" in _prompt("")       # empty name falls back
+
+
+# ---- voice: unclear transcripts never reach the chat model
+from core.voice_guard import DIDNT_CATCH, voice_unclear
+
+
+@pytest.mark.parametrize("text,lp,ns,unclear", [
+    ("Trial.", -0.4, 0.02, True), ("trial", None, None, True), ("Tests", -0.3, 0.1, True), ("", None, None, True), ("...", -0.2, 0.1, True),
+    ("hello", -0.3, 0.05, False), ("Thanks.", -0.5, 0.05, False), ("asante", -0.6, 0.1, False), ("test", None, None, False),
+    ("what is the capital of France", -0.4, 0.05, False), ("tell me a joke", None, None, False),
+    ("what is the capital of France", -1.3, 0.05, True),   # low confidence
+    ("tell me a joke", -0.5, 0.8, True),                   # probably not speech
+    ("how are you", -1.0, 0.6, False)])                    # exactly at the limits is still accepted
+def test_voice_unclear_rules(text, lp, ns, unclear):
+    assert voice_unclear(text, lp, ns) is unclear
+
+
+def _voice_ask(rig, text, **kw):
+    prov = FakeProvider(reply="Sure thing.")
+    Orchestrator(rig.bus, rig.control, Router([prov]), actions=rig.ex)
+    out = []
+    rig.bus.subscribe(Topics.REPLY_READY, lambda e: out.append(e.payload))
+    rig.bus.publish(Event(topic=Topics.REQUEST_RECEIVED, payload=UserRequest(text=text, origin=Origin.VOICE, **kw)))
+    return prov, out
+
+
+def test_unrelated_single_word_from_voice_gets_didnt_catch_not_chat(rig):
+    prov, out = _voice_ask(rig, "Trial.", stt_logprob=-0.4, stt_no_speech=0.02)
+    assert prov.calls == [] and out[0]["text"] == DIDNT_CATCH == "I didn't catch that. Please say it again." and not out[0]["ok"]
+
+
+def test_low_confidence_voice_chat_is_not_answered(rig):
+    prov, out = _voice_ask(rig, "tell me a joke", stt_logprob=-1.4)
+    assert prov.calls == [] and out[0]["text"] == DIDNT_CATCH
+
+
+def test_matched_command_still_acts_when_confidence_is_low(rig):
+    prov, out = _voice_ask(rig, "status", stt_logprob=-1.4)
+    assert prov.calls == [] and "CPU" in out[0]["text"]
+
+
+def test_clear_voice_chat_and_typed_one_word_still_reach_model(rig):
+    prov, out = _voice_ask(rig, "tell me a joke", stt_logprob=-0.4, stt_no_speech=0.05)
+    assert len(prov.calls) == 1 and out[0]["text"] == "Sure thing."
+    prov2 = FakeProvider(reply="typed ok")
+    Orchestrator(rig.bus, rig.control, Router([prov2]), actions=rig.ex)
+    rig.bus.publish(Event(topic=Topics.REQUEST_RECEIVED, payload=UserRequest(text="trial", origin=Origin.LOCAL_UI)))
+    assert len(prov2.calls) == 1            # the rule is for speech only; typing is exact
+
+
+def test_voice_service_passes_confidence_to_the_request(tmp_path):
+    from tests.test_voice_choice import _service
+    svc, stt, reqs = _service(tmp_path, False)
+    stt._lp, stt._ns = -0.42, 0.07
+    svc.start_listening(); svc.begin_capture(blocking=True)
+    r = reqs[0].payload
+    assert r.stt_logprob == -0.42 and r.stt_no_speech == 0.07

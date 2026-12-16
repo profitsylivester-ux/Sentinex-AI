@@ -200,7 +200,7 @@ def test_prompt_echo_is_dropped_but_real_commands_pass(tmp_path):
 def test_recogniser_is_configured_without_carried_context():
     import inspect
     from voice.stt import FasterWhisperTranscriber
-    src = inspect.getsource(FasterWhisperTranscriber.transcribe)
+    src = inspect.getsource(FasterWhisperTranscriber.transcribe_detailed)
     assert "condition_on_previous_text=False" in src and "initial_prompt=self._prompt" in src
     assert FasterWhisperTranscriber("x")._prompt in (COMMAND_HINT, None)
 
