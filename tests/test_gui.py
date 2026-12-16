@@ -154,3 +154,18 @@ def test_push_to_talk_shows_transcript_and_returns_to_idle(qtbot, win):
     qtbot.waitUntil(lambda: "what time is it" in w.chat.toPlainText(), timeout=3000)
     qtbot.waitUntil(lambda: svc.state.value == "IDLE", timeout=2000)
     w.close()
+
+
+def test_typed_free_text_gets_brain_reply(qtbot, win):
+    from ai.provider import FakeProvider
+    from ai.router import Router
+    from core.orchestrator import Orchestrator
+    from interface.main_window import MainWindow
+    win.timer.stop()
+    Orchestrator(win.ctx.bus, win.ctx.control, Router([FakeProvider(reply="forty-two")]))
+    w = MainWindow(win.ctx, None, brain=True)
+    qtbot.addWidget(w)
+    w.timer.stop(); w._closing = True
+    w.input.setText("what is the answer?"); w._send()
+    qtbot.waitUntil(lambda: "forty-two" in w.chat.toPlainText(), timeout=3000)
+    w.timer.stop()

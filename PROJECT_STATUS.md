@@ -37,3 +37,6 @@ Research recorded in DECISIONS.md D-014..D-019. Nothing downloaded or installed.
 
 ## Phase 2 status (2026-12-16)
 Tasks 2.0-2.9 done in code; 125 tests pass. Models in models\ (D-020). Packages installed offline from data\wheels. Real mic/speaker hand test NOT done. Phase 3 not started.
+
+## Phase 3 status (2026-12-16)
+AI layer and orchestrator done against fakes (138 tests). No Ollama model pulled; OLLAMA_MODELS still unset. Awaiting approval for 3.1.

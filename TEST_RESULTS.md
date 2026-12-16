@@ -68,3 +68,18 @@ Suite: **125 passed**. Real-model tests run on this PC; they skip with a reason 
 - Swahili speech recognition is weak (D-015). Swahili TTS is untested by ear; test only checks audio is produced.
 - Replies are not spoken yet: there is no assistant brain until Phase 3, so the GUI answers a voice request with a fixed "I heard you" message.
 - Speed of faster-whisper small on this PC was not measured.
+
+## Phase 3 (brain) status, 2026-12-16: code done, NO real model yet
+Suite: **138 passed** (3 consecutive runs). All brain tests use fakes or a local fake HTTP server.
+
+| # | Item | Evidence | Result |
+|---|------|----------|--------|
+| 3.2 | Provider interface, FakeProvider | test_brain.py | PASS |
+| 3.3 | Ollama client (loopback only, errors, availability) | test_brain.py with fake server | PASS (fake); real Ollama NOT TESTED |
+| 3.4 | Router: private never uses remote, skips unavailable | test_brain.py | PASS |
+| 3.5 | TokenTracker SQLite + summary | test_brain.py | PASS |
+| 3.6 | Orchestrator: reply, history, honest failure, e-stop before and during generation | test_brain.py | PASS |
+| 3.7 | GUI: typed text gets reply; voice replies spoken | typed path tested; voice-speak path not tested | PARTIAL |
+| 3.1 | Set OLLAMA_MODELS to D:, pull model | not done: awaiting approval | NOT DONE |
+
+Also: `_submit` now ignores a closed pool (hardening for window close).

@@ -18,6 +18,7 @@ class Settings(BaseModel):
     transcript_retention: bool = False     # OFF by default (locked)
     quiet_hours_start: str = Field(default="22:00", pattern=r"^\d{2}:\d{2}$")
     quiet_hours_end: str = Field(default="07:00", pattern=r"^\d{2}:\d{2}$")
+    chat_model: str = "llama3.2:3b"        # local Ollama model name (D-021, proposed)
     first_run_done: bool = False
 
 

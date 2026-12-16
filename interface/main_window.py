@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEd
 
 from core.app_context import AppContext
 from core.bus import Topics
-from core.types import ActionRequest, Decision, Event, Origin, Outcome, Tier
+from core.types import ActionRequest, Decision, Event, Origin, Outcome, Tier, UserRequest
 from interface import theme
 from interface.bridge import BusBridge
 from interface.settings_dialog import SettingsDialog
@@ -39,10 +39,11 @@ def pill(text: str) -> QLabel:
 class MainWindow(QMainWindow):
     scan_done = Signal(object)
 
-    def __init__(self, ctx: AppContext, voice=None) -> None:
+    def __init__(self, ctx: AppContext, voice=None, brain: bool = False) -> None:
         super().__init__()
         self.ctx = ctx
         self.voice = voice  # VoiceService or None (voice unavailable)
+        self.brain = brain  # True when an Orchestrator is listening for requests
         self.setWindowTitle("Sentinex")
         self.resize(1360, 840)
         self.setStyleSheet(theme.QSS)
@@ -153,9 +154,12 @@ class MainWindow(QMainWindow):
         elif cmd == "help":
             self._say("Sentinex", "Phase 1 commands: status, scan storage, help.\n"
                       "Reasoning (AI) arrives in Phase 3, voice in Phase 2.")
+        elif self.brain:
+            self.ctx.bus.publish(Event(topic=Topics.REQUEST_RECEIVED, source_module="interface",
+                                       payload=UserRequest(text=text, origin=Origin.LOCAL_UI,
+                                                           language=self.ctx.settings.language)))
         else:
-            self._say("Sentinex", "I can't reason about free text yet; the AI brain arrives in Phase 3.\n"
-                      "Try: status, scan storage, help.")
+            self._say("Sentinex", "No language model is connected.\nTry: status, scan storage, help.")
 
     # ---------- side panels
     def _build_side(self) -> QWidget:
@@ -273,7 +277,10 @@ class MainWindow(QMainWindow):
         so late timers or queued callbacks never touch a shut-down pool."""
         if self._closing:
             return
-        self.ctx.pool.submit(fn)
+        try:
+            self.ctx.pool.submit(fn)
+        except RuntimeError:  # pool already shut down (window closing)
+            pass
 
     def _request_snapshot(self) -> None:
         if self._closing or self._snapshot_busy:
@@ -419,6 +426,8 @@ class MainWindow(QMainWindow):
             self._log(f"Approval {'granted' if ev.payload.approved else 'denied'}: {ev.payload.action.tool}")
         elif t == "activity":
             self._log(str(ev.payload))
+        elif t == Topics.REPLY_READY:
+            self._on_reply(ev.payload)
         elif t == "voice.state":
             self._on_voice_state(ev.payload["state"])
         elif t == Topics.REQUEST_RECEIVED and getattr(ev.payload, "origin", None) == Origin.VOICE:
@@ -449,8 +458,15 @@ class MainWindow(QMainWindow):
     def _on_voice_request(self, req) -> None:
         self._say(self.ctx.settings.user_name, req.text)
         self.ctx.audit.record("user_message", origin=Origin.VOICE.value, detail={"chars": len(req.text)})
-        self._say("Sentinex", "I heard you. The assistant brain arrives in Phase 3, so I can't act on this yet.")
-        if self.voice:
+        if self.voice and not self.brain:
+            self._say("Sentinex", "No language model is connected, so I can't answer yet.")
+            self.voice.finish_turn()
+
+    def _on_reply(self, r: dict) -> None:
+        self._say("Sentinex", r["text"])
+        if r["origin"] == Origin.VOICE.value and self.voice:
+            self._submit(lambda: self.voice.speak(r["text"], r["language"]))
+        elif self.voice:
             self.voice.finish_turn()
 
     def closeEvent(self, e) -> None:

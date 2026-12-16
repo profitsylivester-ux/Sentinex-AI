@@ -33,7 +33,14 @@ def main() -> int:
     except Exception:
         logging.getLogger("sentinex").exception("voice unavailable")
         voice = None
-    win = MainWindow(ctx, voice)
+    from ai.ollama import OllamaProvider
+    from ai.router import Router
+    from ai.tokens import TokenTracker
+    from core.orchestrator import Orchestrator
+    provider = OllamaProvider(ctx.settings.chat_model)
+    tracker = TokenTracker(ctx.data_dir / "tokens.db")
+    ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool)
+    win = MainWindow(ctx, voice, brain=True)
     win.show()
     win.maybe_first_run()
     return app.exec()
