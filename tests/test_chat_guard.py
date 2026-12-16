@@ -114,3 +114,26 @@ def test_chat_only_mode_without_actions_is_not_filtered():
 def test_system_prompt_forbids_inventing():
     from core.orchestrator import SYSTEM
     assert "never state, list or invent" in SYSTEM and "Always reply in English" in SYSTEM
+
+
+def test_guard_is_fast_on_adversarial_long_input():
+    import time
+    from core.chat_guard import SCAN_LIMIT
+    worst = 0
+    for text in ("show " * 1600, "file " * 1600, "read my file " * 615, " " * 8000, "a" * 8000, "add " + "task " * 1600):
+        t = time.perf_counter(); unmatched_request_refusal(text); worst = max(worst, time.perf_counter() - t)
+    assert worst < 0.1, worst
+    t = time.perf_counter(); reply_makes_unbacked_claims("I " * 4000); assert time.perf_counter() - t < 0.1
+    assert SCAN_LIMIT <= 1000
+
+
+def test_parsers_fast_on_adversarial_long_input():
+    import time
+    from datetime import datetime
+    from attention.when import parse_when
+    from core.intent import parse_intent
+    t0 = time.perf_counter()
+    for text in ("remind me " + "in 5 " * 1600, "read https://" + "a." * 4000, 'create file "' + "a" * 8000,
+                 "replace file " + "a " * 4000 + "with", "agenda " + " " * 8000 + "x", "9" * 8000):
+        text = text[:8000]; parse_intent(UserRequest(text=text, origin=Origin.LOCAL_UI)); parse_when(text, datetime.now())
+    assert time.perf_counter() - t0 < 0.5

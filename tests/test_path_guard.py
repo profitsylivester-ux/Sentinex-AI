@@ -19,7 +19,8 @@ def guard():
 @pytest.mark.parametrize("path,mode,expected", [
     (r"D:\Projects\a.txt", R, Outcome.ALLOW),
     (r"D:\Projects\a.txt", W, Outcome.ALLOW),
-    (r"D:\Sentinex\data\x.db", W, Outcome.ALLOW),
+    (r"D:\Sentinex\data\x.txt", W, Outcome.ALLOW),
+    (r"D:\Sentinex\data\x.db", W, Outcome.DENY),
     (r"D:\Sentinex\core\bus.py", W, Outcome.CONFIRM),
     (r"C:\Users\Faida\Documents\a.docx", R, Outcome.ALLOW),
     (r"C:\Users\Faida\Documents\a.docx", W, Outcome.CONFIRM),

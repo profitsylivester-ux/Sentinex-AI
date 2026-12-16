@@ -32,12 +32,15 @@ def make_server(gateway: RemoteGateway, port: int, host: str = "127.0.0.1") -> T
             self.wfile.write(b)
 
         def do_POST(self):
-            if self.path != "/command":
-                return self._send(404, "Not found.")
             try:
                 n = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 n = -1
+            if self.path != "/command":
+                if 0 < n <= 65536:  # drain so the client sees our answer, not a connection reset
+                    self.rfile.read(n)
+                self.close_connection = True
+                return self._send(404, "Not found.")
             if n < 0 or n > MAX_BODY or "json" not in self.headers.get("Content-Type", ""):
                 if 0 < n <= 65536:  # drain a modest body so the client sees our answer, not a reset
                     self.rfile.read(n)

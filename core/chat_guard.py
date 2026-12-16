@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 
+SCAN_LIMIT = 600
 HELP = ("Commands I understand: list files in <folder>; read <path>; find <pattern> in <folder>; "
         "create file <path> with <text>; create folder <path>; remember that <text>; what do you remember about <word>; "
         "my tasks; agenda [today|tomorrow|this week]; remind me to <text> in <N> minutes (or at HH:MM); my reminders; "
@@ -54,7 +55,7 @@ _CLAIM = re.compile(
 
 def unmatched_request_refusal(text: str) -> str | None:
     """Fixed reply for a message that looks like a command or a lookup but matched no command."""
-    t = text.strip()
+    t = text.strip()[:SCAN_LIMIT]  # bounded work: the patterns can be slow on 8000-character inputs
     if not t or _CHAT_OK.match(t):
         return None
     if _REQ.search(t) or _SYSACT.search(t):
@@ -65,4 +66,4 @@ def unmatched_request_refusal(text: str) -> str | None:
 
 
 def reply_makes_unbacked_claims(reply: str) -> bool:
-    return bool(_CLAIM.search(reply))
+    return bool(_CLAIM.search(reply[:4000]))

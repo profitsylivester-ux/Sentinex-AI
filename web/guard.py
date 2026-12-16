@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath
@@ -24,6 +25,9 @@ BLOCKED_EXT = frozenset((
     ".pyc .whl .torrent .docm .xlsm .pptm").split())
 
 
+_HOST = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
 class UrlGuard:
     def __init__(self, allowed_domains: list[str]) -> None:
         self._allowed = tuple(d.lower().strip(".") for d in allowed_domains if d.strip())
@@ -37,8 +41,13 @@ class UrlGuard:
         return cls(list(d.get("allowed_domains", [])))
 
     def check(self, url: str) -> UrlVerdict:
+        url = url.strip()
+        # Browsers treat "\\" like "/" and ignore whitespace/control characters, so "https://evil.com\\.wikipedia.org"
+        # would pass a naive suffix check here but open evil.com. Refuse anything that is not plain printable ASCII.
+        if not url.isascii() or not url.isprintable() or any(c in url for c in " \\\t\r\n"):
+            return UrlVerdict(False, "Not a valid URL.")
         try:
-            u = urlsplit(url.strip())
+            u = urlsplit(url)
             host = (u.hostname or "").lower().rstrip(".")
             port = u.port
         except ValueError:
@@ -49,6 +58,8 @@ class UrlGuard:
             return UrlVerdict(False, "Addresses with a username or password are not allowed.")
         if port not in (None, 443):
             return UrlVerdict(False, "Only the standard https port is allowed.")
+        if not _HOST.match(host):
+            return UrlVerdict(False, "Not a valid host name.")
         if not host or "." not in host:
             return UrlVerdict(False, "Local or incomplete host names are not allowed.")
         try:
