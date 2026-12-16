@@ -31,3 +31,6 @@ Test count: 56 passing (pytest -q), at the time of 1.10.
 ## Autonomy rule (from user)
 Keep going on tasks without waiting for approval. Ask only when blocked. When blocked, write a report of what is done and what is not.
 
+
+## Task 2.0 status (2026-12-16)
+Research recorded in DECISIONS.md D-014..D-019. Nothing downloaded or installed. Open: user approval of model choices; Swahili STT quality is weak (secondary source); Whisper timings are from the README, not measured here.
