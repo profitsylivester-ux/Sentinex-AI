@@ -13,16 +13,28 @@ _FIND = re.compile(rf"^(?:please )?find(?: files)?\s+(\S+)\s+(?:in|under)\s+{_PA
 _REMEMBER = re.compile(r"^(?:please )?remember(?: that)?\s+(.+)$", re.I | re.S)
 _RECALL = re.compile(r"^(?:what do you (?:remember|know) about|do you remember|recall)\s+(.+)$", re.I)
 _FORGET = re.compile(r"^forget (?:memory|note)\s+#?(\d+)$", re.I)
+_WRITE = re.compile(rf"^(?:please )?(?:create|make|write)(?: a)?(?: new)?(?: text)? file\s+{_PATH}\s+(?:with|containing)\s+(.+)$", re.I | re.S)
+_REPLACE = re.compile(rf"^(?:please )?replace(?: the)?(?: contents? of)?(?: file)?\s+{_PATH}\s+with\s+(.+)$", re.I | re.S)
+_MKDIR = re.compile(rf"^(?:please )?(?:create|make)(?: a)?(?: new)? folder\s+{_PATH}\s*$", re.I)
+_OPEN = re.compile(r"^(?:please )?(?:open|launch|start)\s+(notepad|calculator|calc|paint|explorer|file explorer)\s*$", re.I)
 _STATUS = re.compile(r"^(?:please )?(?:system status|how is my pc|pc status|status)\s*[.!?]*$", re.I)
 
 
-def _p(m: re.Match, start: int) -> str:
-    return next(g for g in m.groups()[start:] if g)
+def _p(m: re.Match, start: int, end: int | None = None) -> str:
+    return next(g for g in m.groups()[start:end] if g)
 
 
 def parse_intent(req: UserRequest) -> ActionRequest | None:
     t = req.text.strip().rstrip(".!?").strip()
     mk = lambda tool, **args: ActionRequest(tool=tool, args=args, reason=f"User asked: {t[:80]}", origin=req.origin)
+    if m := _WRITE.match(t):
+        return mk("write_text_file", path=_p(m, 0, 3), content=m.group(4).strip())
+    if m := _REPLACE.match(t):
+        return mk("write_text_file", path=_p(m, 0, 3), content=m.group(4).strip(), overwrite=True)
+    if m := _MKDIR.match(t):
+        return mk("make_folder", path=_p(m, 0))
+    if m := _OPEN.match(t):
+        return mk("open_app", name=m.group(1).lower().replace("file explorer", "explorer"))
     if m := _REMEMBER.match(t):
         return mk("remember", text=m.group(1).strip())
     if m := _FORGET.match(t):
@@ -60,6 +72,13 @@ def format_result(tool: str, ok: bool, data: dict, error: str | None) -> str:
     if tool == "system_status":
         free = ", ".join(f"{k} {v} GB free" for k, v in data["free_gb"].items())
         return f"CPU {data['cpu_percent']:.0f}%, RAM {data['ram_used_gb']}/{data['ram_total_gb']} GB, {free}."
+    if tool == "write_text_file":
+        b = f" (old version backed up to {data['backup']})" if data.get("backup") else ""
+        return f"Wrote {data['chars']} characters to {data['path']}{b}."
+    if tool == "make_folder":
+        return f"Created folder {data['path']}."
+    if tool == "open_app":
+        return f"Opened {data['app']}."
     if tool == "remember":
         return f"Saved as note {data['id']}."
     if tool == "recall":

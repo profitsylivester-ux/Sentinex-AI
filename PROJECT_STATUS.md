@@ -46,3 +46,6 @@ PolicyEngine, ToolRegistry, ActionExecutor, 4 read-only tools, rule-based intent
 
 ## Phase 5 status (2026-12-16)
 Memory store, tools, intents, prompt notes done; 172 tests pass; wired in sentinex.py. Phase 6 not planned.
+
+## Phase 6 status (2026-12-16)
+Write/launch tools done (186 tests), wired in sentinex.py. Delete, shell and LLM-planned actions deliberately not built.

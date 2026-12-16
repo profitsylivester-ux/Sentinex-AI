@@ -28,7 +28,7 @@ class PolicyEngine:
             paths = tool.paths(inp)
         except Exception:
             return _d(Outcome.DENY, tool.tier, "policy.bad_args", "Arguments do not match the tool's input.")
-        tier = tool.tier
+        tier = tool.tier_for(inp)
         for raw, mode in paths:
             pd = self._guard.check(raw, mode, purpose=action.tool)
             if pd.outcome == Outcome.DENY:

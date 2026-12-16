@@ -4,7 +4,8 @@
 
 0. Phase 5 (memory) done: try `remember that my dog is called Biscuit`, then `what do you remember about dog`, then `forget note 1` (asks for approval).
 1. HAND TESTS (done by user for phases 2-4): start the app (`D:\Sentinex\.venv\Scripts\python.exe D:\Sentinex\sentinex.py`); type `list files in D:\Sentinex`, then a free question; click Enable Listening, Talk, speak; check the spoken reply; close the window normally.
-2. Phase 6 plan next (decide scope with the user: write/launch tools or browser).
+2. Phase 6 done (write/launch tools). Try: `create folder D:\Sentinex\data\play`, `create file D:\Sentinex\data\play\a.txt with hello`, `replace file D:\Sentinex\data\play\a.txt with bye` (asks approval, backs up), `open notepad`.
+3. Next: Phase 7 plan (browser/productivity/remote/attention) - choose scope; each needs its own plan and approvals.
 3. Later: write/launch tools (tier 2-3, with confirmations), wake word (D-018), Swahili quality (D-015, D-022), cloud providers (needs your keys).
 4. Routine work goes to the `sentinex-routine` agent.
 

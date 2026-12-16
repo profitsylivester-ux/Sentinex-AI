@@ -45,10 +45,12 @@ def main() -> int:
     from tools.fs_tools import FindFiles, ListFolder, ReadTextFile, SystemStatus
     from memory.store import MemoryStore
     from tools.memory_tools import Forget, Recall, Remember
+    from tools.write_tools import MakeFolder, OpenApp, WriteTextFile
     memory = MemoryStore(ctx.data_dir / "memory.db")
     registry = ToolRegistry()
     for t in (ListFolder(), ReadTextFile(), FindFiles(ctx.guard), SystemStatus(),
-              Remember(memory), Recall(memory), Forget(memory)):
+              Remember(memory), Recall(memory), Forget(memory),
+              WriteTextFile(ctx.data_dir / "backups"), MakeFolder(), OpenApp()):
         registry.register(t)
     actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard),
                              ctx.confirmations, ctx.audit)

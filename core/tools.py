@@ -21,6 +21,10 @@ class Tool(ABC):
         The policy engine checks each one. Tools that touch files must override."""
         return []
 
+    def tier_for(self, inp: BaseModel) -> Tier:
+        """Tier of this specific call; a tool may raise it (for example an overwrite)."""
+        return self.tier
+
     @abstractmethod
     def run(self, inp: BaseModel) -> ToolResult: ...
 

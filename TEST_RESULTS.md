@@ -103,3 +103,9 @@ Suite size: see latest run below. New file: tests/test_actions.py (19 tests).
 - Hand test of the real app (typed commands, voice in/out, e-stop, close): user reported "all is well" (not itemised step by step).
 - Phase 5 suite: 172 passed. Memory store (SQLite+FTS5, persists across reopen, export), secret refusal (password, API key, card, private key, token), remember/recall/forget tools (forget needs confirmation and is verified), intents, relevant notes added to chat prompt as data. PASS.
 - NOT TESTED: memory commands typed in the live window; export has no GUI button.
+
+## Phase 6 (write and launch tools), 2026-12-16
+User confirmed the approval-tab fix works in the live app. Suite: 186 passed.
+PASS (automated): new file allowed and verified; existing file not overwritten by default; overwrite needs confirmation and makes a backup in data\backups; writes denied for C:\Windows, UNC and .ssh; Sentinex code and C:\Users\Faida writes need confirmation; make_folder; open_app allowlist only, no shell; intents; dangerous phrases (delete, format, powershell, rm) are not actions.
+NOT TESTED: the real window with these commands; real launching of Notepad and others (tests use a fake launcher).
+Not built by design: delete, PowerShell, arbitrary programs, LLM-planned actions.
