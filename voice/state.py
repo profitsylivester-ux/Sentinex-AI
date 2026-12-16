@@ -29,7 +29,7 @@ S = VoiceState
 
 _ALLOWED: dict[VoiceState, frozenset[VoiceState]] = {
     S.OFF: frozenset({S.IDLE}),
-    S.IDLE: frozenset({S.WAKE, S.LISTENING, S.OFF}),        # LISTENING = push-to-talk
+    S.IDLE: frozenset({S.WAKE, S.LISTENING, S.SPEAKING, S.OFF}),  # LISTENING = push-to-talk; SPEAKING = unprompted speech
     S.WAKE: frozenset({S.LISTENING, S.IDLE, S.OFF}),
     S.LISTENING: frozenset({S.THINKING, S.IDLE, S.OFF}),    # IDLE = cancelled or empty
     S.THINKING: frozenset({S.SPEAKING, S.IDLE, S.OFF}),
