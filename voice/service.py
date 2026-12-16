@@ -168,6 +168,8 @@ class VoiceService:
         if self._control.stopped or self.state not in (S.IDLE, S.THINKING):
             return False
         self.sm.go(S.SPEAKING, "reply")
+        if self._debug_dir:  # opt-in (voice_debug): what exactly was handed to the speaker
+            log.info("voice debug: speaking %r", text[:300])
         ok = False
         try:
             ok = self._tts.speak(text, lang or self.language)

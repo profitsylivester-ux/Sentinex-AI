@@ -213,3 +213,52 @@ def test_voice_reply_speaks_the_speech_text_not_the_chat_text(win):
     assert "[open] Buy milk" in win.chat.toPlainText()           # chat shows the raw text, unchanged
     win._on_reply({"text": "plain", "origin": Origin.VOICE.value, "language": "en"})  # no speech key: falls back to text
     assert spoken[-1] == "plain"
+
+
+def test_my_tasks_by_voice_end_to_end_speaks_the_sentence(qtbot, tmp_path):
+    """Real route: fake microphone -> VoiceService -> request -> Orchestrator -> ListTasks -> reply event ->
+    MainWindow -> VoiceService.speak -> speaker. Asserts the text that reaches the speaker."""
+    import shutil
+    from pathlib import Path
+
+    from ai.provider import FakeProvider
+    from ai.router import Router
+    from core.executor import ActionExecutor
+    from core.orchestrator import Orchestrator
+    from core.tools import ToolRegistry
+    from interface.main_window import MainWindow
+    from security.policy import PolicyEngine
+    from tools.productivity_tools import ListTasks
+    from voice.audio_io import FRAME_SAMPLES, ArraySource
+    from voice.service import VoiceService
+    from voice.stt import FakeTranscriber
+    from voice.tts import FakeSpeaker, GatedSpeaker
+    from voice.vad import Endpointer
+    import numpy as np
+
+    base = Path(__file__).resolve().parent.parent
+    (tmp_path / "config").mkdir()
+    shutil.copy(base / "config" / "folders.yaml", tmp_path / "config" / "folders.yaml")
+    ctx = build_context(tmp_path, BlockedSet(query_ok=True))
+    tasks = tmp_path / "data" / "tasks.md"
+    tasks.parent.mkdir(exist_ok=True)
+    tasks.write_text("- [ ] Buy milk\n- [ ] Finish Sentinex tests\n", encoding="utf-8")
+    reg = ToolRegistry(); reg.register(ListTasks(str(tasks)))
+    ex = ActionExecutor(ctx.bus, ctx.control, reg, PolicyEngine(reg, ctx.guard), ctx.confirmations, ctx.audit)
+    Orchestrator(ctx.bus, ctx.control, Router([FakeProvider()]), None, ctx.pool, actions=ex)
+
+    loud = np.full(FRAME_SAMPLES, 1000, dtype=np.int16); quiet = np.zeros(FRAME_SAMPLES, dtype=np.int16)
+    audio = np.concatenate([quiet] * 3 + [loud] * 10 + [quiet] * 30)
+    inner = FakeSpeaker()
+    voice = VoiceService(ctx.bus, ctx.control, lambda: ArraySource(audio), Endpointer(lambda f: 1.0 if f.any() else 0.0),
+                         FakeTranscriber("My tasks."), GatedSpeaker(inner), language="sw")  # same as the live settings.json
+    win = MainWindow(ctx, voice, brain=True)
+    qtbot.addWidget(win); win.show()
+    assert voice.start_listening()
+    assert voice.begin_capture(blocking=True)
+    qtbot.waitUntil(lambda: bool(inner.said), timeout=8000)
+    assert inner.said[0][0] == "You have 2 open tasks: Buy milk, and Finish Sentinex tests."
+    assert "[open] Buy milk" in win.chat.toPlainText()          # chat keeps the raw lines
+    shown = [win.activity.item(i).text() for i in range(win.activity.count())]
+    assert any("Speaking: You have 2 open tasks: Buy milk, and Finish Sentinex tests." in x for x in shown)
+    win.close()
