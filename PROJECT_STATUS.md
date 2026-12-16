@@ -61,3 +61,6 @@ Reminders: when-parser, SQLite store, ReminderService (fires as replies; holds d
 
 ## Phase 7d status (2026-12-16)
 Remote read-only gateway (token hash, lockout, rate limit, 4-tool allowlist, no LLM), loopback-only server, pair CLI; off by default. 315 tests pass. Phase 7 a-d built; live checks not run.
+
+## Phase 8 status (2026-12-16)
+Security audit (SECURITY_AUDIT.md: 7 findings, all fixed), anti-invention chat guard, coverage 90%->91% (security files at 96-100%), PERFORMANCE.md, MANUAL_CHECKS.md. Tests pass (see last ship). Phase 9 NOT started (waiting for the user).

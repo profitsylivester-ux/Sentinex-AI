@@ -19,3 +19,5 @@
 **Phase 7c (local reminders) done.** Checks: PHASE7C_PLAN.md. Next: 7d Remote (plan first; needs your decision on channel and any account/token only you can create).
 
 **Phase 7 (a-d) complete.** Live checks pending for 7a-7d (see each PHASE7*_PLAN.md). Remote is OFF by default. Later: Google/Microsoft calendar/mail (needs your login/keys), phone push (needs your account/token), wake word (D-018), Swahili quality, cloud providers (keys).
+
+**Phase 8 done.** Read SECURITY_AUDIT.md, PERFORMANCE.md, MANUAL_CHECKS.md. Waiting for the user to say go for Phase 9 (packaging/startup). Rule: use ./ship.sh "msg" (runs full suite, commits and pushes only if it passes).

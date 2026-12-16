@@ -124,7 +124,8 @@ class MainWindow(QMainWindow):
     def _say(self, who: str, text: str) -> None:
         color = theme.CYAN if who == "Sentinex" else theme.TEXT
         ts = datetime.now().strftime("%H:%M")
-        safe = text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>")
+        safe = html.escape(text, quote=True).replace("\n", "<br>")  # page/task/reminder text is untrusted: never markup
+        who = html.escape(who)
         self.chat.append(f"<p style='margin:6px 0'><span style='color:{theme.MUTED};font-size:8pt'>{ts}</span>&nbsp; "
                          f"<b style='color:{color}'>{who}</b><br>{safe}</p>")
 

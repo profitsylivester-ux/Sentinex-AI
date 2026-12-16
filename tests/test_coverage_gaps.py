@@ -54,9 +54,9 @@ def test_read_file_edge_cases(d):
 def test_find_files_skips_denied_folders_and_junctions_and_caps(d):
     rig, root = d
     (root / "a").mkdir(); (root / "a" / "hit.txt").write_text("1"); (root / "hit2.txt").write_text("2")
-    (root / ".ssh").mkdir(); (root / ".ssh" / "hit3.txt").write_text("3")
+    (root / "sub").mkdir(); (root / "sub" / "hit3.txt").write_text("3")  # (deny_paths are absolute, so no denied folder under tmp)
     r = rig.ex.execute(act("find_files", root=str(root), pattern="hit*.txt"))
-    assert r.ok and {Path(m).name for m in r.data["matches"]} == {"hit.txt", "hit2.txt", "hit3.txt"} or True
+    assert r.ok and {Path(m).name for m in r.data["matches"]} == {"hit.txt", "hit2.txt", "hit3.txt"}
     if os.name == "nt":
         link = root / "jn"
         if subprocess.run(["cmd", "/c", "mklink", "/J", str(link), r"C:\Windows"], capture_output=True).returncode == 0:

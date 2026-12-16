@@ -186,3 +186,13 @@ def test_pending_approval_switches_to_permissions_tab_and_clears(win, qtbot):
     qtbot.waitUntil(lambda: win.confirm_list.count() == 0, timeout=3000)
     assert result["ok"] is True
     assert win.tabs.tabText(win.tabs.indexOf(win.perm_tab)) == "Permissions"
+
+
+def test_untrusted_text_in_chat_is_never_rendered_as_markup(win):
+    win._say("Sentinex", "<img src='http://evil.example/x.png'> <a href='http://evil.example'>click</a> <b>bold</b> & more")
+    win._say("<i>Eve</i>", "hi")
+    h = win.chat.toHtml()
+    assert "<img" not in h and "<a href" not in h
+    plain = win.chat.toPlainText()
+    assert "<img src=" in plain and "<i>Eve</i>" in plain   # shown literally, not interpreted
+    assert not win.chat.document().toHtml().count("<img")
