@@ -28,6 +28,7 @@ _REMIND = re.compile(r"^(?:please )?remind me\s+(.+)$", re.I | re.S)
 _REMS = re.compile(r"^(?:please )?(?:(?:show|list|read)(?: me)?(?: all)?(?: my| the)? (?:pending |upcoming )?reminders|my reminders|reminders|what reminders (?:do i have|are (?:set|pending))|do i have any reminders)\s*$", re.I)
 _CANCEL_REM = re.compile(r"^(?:please )?(?:cancel|delete|remove) reminder\s+#?(\d+)$", re.I)
 _now = datetime.now  # replaced in tests
+_BAD_SCHEME = re.compile(r"^(?:please )?(?:read|open|fetch|get|show|cat|view|load|summari[sz]e|go to|browse)\b.*?\b((?:file|ftp|ftps|data|javascript|vbscript|about|chrome|ms-[a-z]+):\S*|http://\S*)", re.I | re.S)
 _STATUS = re.compile(r"^(?:please )?(?:system status|how is my pc|pc status|status)\s*[.!?]*$", re.I)
 
 
@@ -38,6 +39,8 @@ def _p(m: re.Match, start: int, end: int | None = None) -> str:
 def parse_intent(req: UserRequest) -> ActionRequest | None:
     t = req.text.strip().rstrip(".!?").strip()
     mk = lambda tool, **args: ActionRequest(tool=tool, args=args, reason=f"User asked: {t[:80]}", origin=req.origin)
+    if m := _BAD_SCHEME.match(t):  # never reaches the chat model; policy denies with a clear reason
+        return mk("fetch_page", url=m.group(1)[:500])
     if m := _AGENDA.match(t):
         w = (m.group(1) or "today").lower()
         return mk("read_agenda", **{"today": {}, "tomorrow": {"start_offset": 1}, "this week": {"days": 7},
@@ -91,6 +94,8 @@ def parse_intent(req: UserRequest) -> ActionRequest | None:
 
 def format_result(tool: str, ok: bool, data: dict, error: str | None) -> str:
     if not ok:
+        if tool in ("fetch_page", "open_url") and error and error.startswith("Denied: ") and len(error) > 9:
+            return "Denied: " + error[8].lower() + error[9:]
         return f"I couldn't do that. {error}"
     if tool == "list_folder":
         its = data["items"]

@@ -253,3 +253,16 @@ def test_plain_read_does_not_call_model(web):
 def test_blocked_url_reply_explains(web):
     out = run(web, "read https://evil.com/", FakeProvider())
     assert "not on the allowed" in out[0] or "denied" in out[0].lower() or "allowed" in out[0]
+
+
+@pytest.mark.parametrize("text", [
+    "read file:///C:/Windows/win.ini", "open file:///C:/x", "Show me file://C:/Windows/win.ini", "cat file:///etc/passwd",
+    "please fetch ftp://example.com/a", "read http://python.org", "open javascript:alert(1)", "get data:text/html,hi",
+    "go to file:///C:/Windows/win.ini"])
+def test_non_https_requests_are_denied_not_chatted(web, text):
+    a = parse_intent(UserRequest(text=text, origin=Origin.LOCAL_UI))
+    assert a is not None and a.tool == "fetch_page"
+    prov = FakeProvider(reply="The contents of the file are: (invented)")
+    out = run(web, text, prov)
+    assert prov.calls == [] and web.fake.calls == []       # model never asked, nothing fetched
+    assert len(out) == 1 and out[0].startswith("Denied: only https:// addresses are allowed.")
