@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Sentinex runtime data (never commit: DB, logs, exports, models)
+data/
+models/
+*.db
+*.sqlite
+*.log
+
+# Secrets
+.env
+*.key
+*.pem
+credentials*.json
+token*.json
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
