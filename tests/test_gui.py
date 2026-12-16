@@ -169,3 +169,20 @@ def test_typed_free_text_gets_brain_reply(qtbot, win):
     w.input.setText("what is the answer?"); w._send()
     qtbot.waitUntil(lambda: "forty-two" in w.chat.toPlainText(), timeout=3000)
     w.timer.stop()
+
+
+def test_pending_approval_switches_to_permissions_tab_and_clears(win, qtbot):
+    a = ActionRequest(tool="forget", origin=Origin.LOCAL_UI)
+    d = Decision(outcome=Outcome.CONFIRM, tier=Tier.CONFIRM, rule_id="t", explanation="test")
+    result = {}
+    t = threading.Thread(target=lambda: result.setdefault("ok", win.ctx.confirmations.request(a, d, "x", 10)))
+    t.start()
+    qtbot.waitUntil(lambda: win.confirm_list.count() == 1, timeout=3000)
+    assert win.tabs.currentWidget() is win.perm_tab
+    assert win.tabs.tabText(win.tabs.indexOf(win.perm_tab)) == "Permissions (1)"
+    assert "Open the Permissions tab" in win.chat.toPlainText()
+    win.ctx.confirmations.answer(win.ctx.confirmations.pending()[0].id, True)
+    t.join(3)
+    qtbot.waitUntil(lambda: win.confirm_list.count() == 0, timeout=3000)
+    assert result["ok"] is True
+    assert win.tabs.tabText(win.tabs.indexOf(win.perm_tab)) == "Permissions"

@@ -182,7 +182,8 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.activity = QListWidget(); self.tabs.addTab(self.activity, "Activity")
         self.tabs.addTab(self._build_storage(), "Storage")
-        self.tabs.addTab(self._build_permissions(), "Permissions")
+        self.perm_tab = self._build_permissions()
+        self.tabs.addTab(self.perm_tab, "Permissions")
         self.tabs.addTab(self._build_memory(), "Memory")
         self.tabs.addTab(self._build_diagnostics(), "Diagnostics")
         tl.addWidget(self.tabs)
@@ -364,12 +365,21 @@ class MainWindow(QMainWindow):
         self.confirm_list.addItem(item); self.confirm_list.setItemWidget(item, w)
         self._confirm_widgets[p.id] = item
         self.perm_empty.hide()
+        self._update_perm_tab()
+        self.tabs.setCurrentWidget(self.perm_tab)  # make the request impossible to miss
+        self._say("Sentinex", f"I need your approval: {p.action.tool}. Open the Permissions tab and click "
+                  "Approve or Deny (no answer counts as Deny).")
 
     def _remove_pending(self, p) -> None:
         item = self._confirm_widgets.pop(p.id, None)
         if item is not None:
             self.confirm_list.takeItem(self.confirm_list.row(item))
         self.perm_empty.setVisible(not self._confirm_widgets)
+        self._update_perm_tab()
+
+    def _update_perm_tab(self) -> None:
+        n = len(self._confirm_widgets)
+        self.tabs.setTabText(self.tabs.indexOf(self.perm_tab), f"Permissions ({n})" if n else "Permissions")
 
     # ---------- controls
     def _estop(self) -> None:
