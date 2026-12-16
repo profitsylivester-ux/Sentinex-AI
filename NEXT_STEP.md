@@ -1,10 +1,10 @@
 # NEXT_STEP
 
-**Phase 2 (voice) and Phase 3 code (brain, with fakes) are built: 138 tests pass.**
+**Phases 1-4 done. 158 tests pass. Local chat (llama3.2:3b, ~16 tok/s) and read-only tools work end to end (headless smoke test).**
 
-1. NEEDS YOUR APPROVAL - Task 3.1: set OLLAMA_MODELS=D:\Sentinex\models\ollama (user-level setting, restart Ollama), then `ollama pull llama3.2:3b` (2.0 GB). Alternative: qwen3.5:4b (3.3 GB). See D-021 (licences unverified; read the model's licence after pull).
-2. After that: real-model test of OllamaProvider, measure tokens/s, hand-test voice (mic/speakers) and typed chat in the app.
-3. Then Phase 4 plan (tools, PolicyEngine wiring): plan first, no code.
+1. HAND TESTS (only you can do these): start the app (`D:\Sentinex\.venv\Scripts\python.exe D:\Sentinex\sentinex.py`); type `list files in D:\Sentinex`, then a free question; click Enable Listening, Talk, speak; check the spoken reply; close the window normally.
+2. Phase 5 (memory, SQLite on D:, no secrets stored): write PHASE5_PLAN.md first, then build with tests.
+3. Later: write/launch tools (tier 2-3, with confirmations), wake word (D-018), Swahili quality (D-015, D-022), cloud providers (needs your keys).
 4. Routine work goes to the `sentinex-routine` agent.
 
 **Prompt for a new session:**

@@ -14,6 +14,7 @@ from ai.provider import Message, ProviderError
 from ai.router import Router, TaskProfile
 from ai.tokens import TokenTracker
 from core.bus import EventBus, Topics
+from core.intent import format_result, parse_intent
 from core.types import Event, Origin, UserRequest
 from security.estop import Stopped
 
@@ -26,9 +27,10 @@ SYSTEM = ("You are Sentinex, a personal assistant running locally on the user's 
 
 class Orchestrator:
     def __init__(self, bus: EventBus, control, router: Router, tracker: TokenTracker | None = None,
-                 executor=None, history_turns: int = 6) -> None:
+                 executor=None, history_turns: int = 6, actions=None) -> None:
         self._bus, self._control, self._router, self._tracker = bus, control, router, tracker
         self._executor = executor
+        self._actions = actions  # ActionExecutor or None (chat only)
         self._hist: deque[Message] = deque(maxlen=history_turns * 2)
         self._lock = threading.Lock()
         bus.subscribe(Topics.REQUEST_RECEIVED, self._on_request)
@@ -43,6 +45,12 @@ class Orchestrator:
             self.handle(req)
 
     def handle(self, req: UserRequest) -> str | None:
+        action = parse_intent(req) if self._actions else None
+        if action:
+            res = self._actions.execute(action)
+            if self._control.stopped:
+                return None
+            return self._reply(req, format_result(action.tool, res.ok, res.data, res.error), ok=res.ok)
         try:
             self._control.checkpoint()
             provider = self._router.choose(TaskProfile(private=True))

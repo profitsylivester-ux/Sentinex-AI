@@ -39,7 +39,16 @@ def main() -> int:
     from core.orchestrator import Orchestrator
     provider = OllamaProvider(ctx.settings.chat_model)
     tracker = TokenTracker(ctx.data_dir / "tokens.db")
-    ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool)
+    from core.executor import ActionExecutor
+    from core.tools import ToolRegistry
+    from security.policy import PolicyEngine
+    from tools.fs_tools import FindFiles, ListFolder, ReadTextFile, SystemStatus
+    registry = ToolRegistry()
+    for t in (ListFolder(), ReadTextFile(), FindFiles(ctx.guard), SystemStatus()):
+        registry.register(t)
+    actions = ActionExecutor(ctx.bus, ctx.control, registry, PolicyEngine(registry, ctx.guard),
+                             ctx.confirmations, ctx.audit)
+    ctx.orchestrator = Orchestrator(ctx.bus, ctx.control, Router([provider]), tracker, ctx.pool, actions=actions)
     win = MainWindow(ctx, voice, brain=True)
     win.show()
     win.maybe_first_run()

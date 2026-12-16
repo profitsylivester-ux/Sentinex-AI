@@ -80,6 +80,21 @@ Suite: **138 passed** (3 consecutive runs). All brain tests use fakes or a local
 | 3.5 | TokenTracker SQLite + summary | test_brain.py | PASS |
 | 3.6 | Orchestrator: reply, history, honest failure, e-stop before and during generation | test_brain.py | PASS |
 | 3.7 | GUI: typed text gets reply; voice replies spoken | typed path tested; voice-speak path not tested | PARTIAL |
-| 3.1 | Set OLLAMA_MODELS to D:, pull model | not done: awaiting approval | NOT DONE |
+| 3.1 | OLLAMA_MODELS on D:, llama3.2:3b pulled | ollama list; real-model test (16 tok/s) | PASS |
 
 Also: `_submit` now ignores a closed pool (hardening for window close).
+
+Update: real-model test added (skips if model absent). Suite now 139. Swahili chat quality is poor (D-022). App not hand-tested with mic or typed chat in the window.
+
+## Phase 4 (tools and policy) status, 2026-12-16
+Suite size: see latest run below. New file: tests/test_actions.py (19 tests).
+
+| # | Item | Evidence | Result |
+|---|------|----------|--------|
+| 4.1 | Tool base + registry | test_actions.py | PASS |
+| 4.2 | PolicyEngine: unknown tool, bad args, PathGuard denies (blocked path, UNC), tier 2/3/4 and remote rules | test_actions.py | PASS |
+| 4.3 | Executor: deny, confirm declined (timeout) and approved, e-stop, tool exception, verify flag, audit chain intact | test_actions.py | PASS |
+| 4.4 | Tools: list_folder, read_text_file (binary refused), find_files (cap, junction-safe), system_status | test_actions.py | PASS |
+| 4.5 | Rule-based intents; free text and "delete everything" are NOT actions; orchestrator runs actions instead of chat, reports denials honestly | test_actions.py | PASS |
+| - | Live in the app (typing "list files in D:\Sentinex") | not hand-tested; wired in sentinex.py only | NOT TESTED |
+| - | No write, delete, launch or PowerShell tools exist. LLM does not plan actions. | by design | n/a |

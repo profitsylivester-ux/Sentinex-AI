@@ -128,3 +128,15 @@ def test_tokens_recorded(tmp_path):
     t = TokenTracker(tmp_path / "t.db"); r = Rig(tracker=t); r.ask("hi")
     assert t.totals()["fake/fake-1"][0] == 1
     t.close()
+
+
+def test_real_ollama_model_answers():
+    p = OllamaProvider("llama3.2:3b")
+    if not p.available():
+        pytest.skip("Ollama or llama3.2:3b not available")
+    import time
+    t0 = time.time()
+    c = p.complete([Message("user", "Reply with the single word: pong")], max_tokens=20, temperature=0)
+    dt = time.time() - t0
+    assert "pong" in c.text.lower() and c.tokens_out > 0
+    print(f"real model: {c.tokens_out} tokens in {dt:.1f}s")

@@ -40,3 +40,6 @@ Tasks 2.0-2.9 done in code; 125 tests pass. Models in models\ (D-020). Packages 
 
 ## Phase 3 status (2026-12-16)
 AI layer and orchestrator done against fakes (138 tests). No Ollama model pulled; OLLAMA_MODELS still unset. Awaiting approval for 3.1.
+
+## Phase 4 status (2026-12-16)
+PolicyEngine, ToolRegistry, ActionExecutor, 4 read-only tools, rule-based intents done (158 tests). Wired in sentinex.py; smoke-tested headless with the real model. Hand tests of the real window, mic and speakers not done.

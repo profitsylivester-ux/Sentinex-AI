@@ -1,0 +1,54 @@
+"""Rule-based intent parsing. Deterministic; no LLM decides what action to run."""
+
+from __future__ import annotations
+
+import re
+
+from core.types import ActionRequest, UserRequest
+
+_PATH = r"""(?:"([^"]+)"|'([^']+)'|([A-Za-z]:[\\/][^\s"']*))"""
+_LIST = re.compile(rf"^(?:please )?(?:list|show)(?: me)?(?: the)?(?: (?:files|contents|folders?))?(?: (?:in|of))?\s+{_PATH}\s*$", re.I)
+_READ = re.compile(rf"^(?:please )?(?:read|open|cat|show)(?: me)?(?: the)?(?: file)?\s+{_PATH}\s*$", re.I)
+_FIND = re.compile(rf"^(?:please )?find(?: files)?\s+(\S+)\s+(?:in|under)\s+{_PATH}\s*$", re.I)
+_STATUS = re.compile(r"^(?:please )?(?:system status|how is my pc|pc status|status)\s*[.!?]*$", re.I)
+
+
+def _p(m: re.Match, start: int) -> str:
+    return next(g for g in m.groups()[start:] if g)
+
+
+def parse_intent(req: UserRequest) -> ActionRequest | None:
+    t = req.text.strip().rstrip(".!?").strip()
+    mk = lambda tool, **args: ActionRequest(tool=tool, args=args, reason=f"User asked: {t[:80]}", origin=req.origin)
+    if _STATUS.match(t):
+        return mk("system_status")
+    if m := _FIND.match(t):
+        return mk("find_files", pattern=m.group(1), root=_p(m, 1))
+    if m := _LIST.match(t):
+        return mk("list_folder", path=_p(m, 0))
+    if m := _READ.match(t):
+        p = _p(m, 0)
+        # "show D:\folder" without a file extension is a folder listing
+        if "." not in p.replace("\\", "/").rsplit("/", 1)[-1]:
+            return mk("list_folder", path=p)
+        return mk("read_text_file", path=p)
+    return None
+
+
+def format_result(tool: str, ok: bool, data: dict, error: str | None) -> str:
+    if not ok:
+        return f"I couldn't do that. {error}"
+    if tool == "list_folder":
+        its = data["items"]
+        lines = [f"{'[dir] ' if i['dir'] else ''}{i['name']}" for i in its[:25]]
+        more = f"\n...and {len(its) - 25} more" if len(its) > 25 else ""
+        return f"{data['path']} has {len(its)} items:\n" + "\n".join(lines) + more if its else f"{data['path']} is empty."
+    if tool == "read_text_file":
+        return data["text"][:2000] + ("\n[truncated]" if data["truncated"] or len(data["text"]) > 2000 else "")
+    if tool == "find_files":
+        m = data["matches"]
+        return ("No matches." if not m else f"Found {len(m)}{' (limit reached)' if data['capped'] else ''}:\n" + "\n".join(m[:20]))
+    if tool == "system_status":
+        free = ", ".join(f"{k} {v} GB free" for k, v in data["free_gb"].items())
+        return f"CPU {data['cpu_percent']:.0f}%, RAM {data['ram_used_gb']}/{data['ram_total_gb']} GB, {free}."
+    return "Done."
